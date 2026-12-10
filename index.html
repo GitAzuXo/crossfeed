@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CROSSFEED — prototype</title>
+<meta name="claude:search" content="Prototype jouable de CROSSFEED, un escape game coopératif en cinq salles où un joueur jeune et un joueur senior doivent arrêter ensemble une fausse rumeur virale dans la ville fictive d'Échoville. Chaque joueur a un dossier d'indices et un cadenas dont les réponses sont chez l'autre. Tablette partagée, deux écrans avec mots-clés ou synchronisés, compteur de partages, quiz avant et après, débrief et suivi du défi Feed Reset sur quatre semaines.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful, legible for a 70-year-old and a 17-year-old at the same table.
+   IDEA: a case file from a fictional social network "Loop": dossiers, padlocks, a rumour spreading live.
+   PICTURE: a propagation network that lights up red as shares climb toward one million.
+   COLOUR and TYPE: young orange, elder plum, rumour red on warm paper; Archivo display + Atkinson Hyperlegible body.
+   LAYOUT: top bar with the five rooms, HUD with share counter and network, then one pane per player (two on a shared tablet, optionally face to face). */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf6f2,#17111a);--card:light-dark(#fff,#231a27);--ink:light-dark(#1d1420,#f4ecf1);--mute:light-dark(#6b5a66,#b9a8b4);
+--line:light-dark(#e6d8e0,#3b2d40);--young:light-dark(#c4560b,#ff9a52);--youngbg:light-dark(#fdeee2,#3a2416);
+--elder:light-dark(#8e2470,#e58ac8);--elderbg:light-dark(#f6e8f1,#33192c);--hot:light-dark(#d3203a,#ff5f72);--hotbg:light-dark(#fde7ea,#3d1a20);
+--ok:light-dark(#1d7448,#62d39c);--okbg:light-dark(#e3f4ea,#16301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html.big{font-size:118%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(2rem,5vw,3.2rem)}h2{font-size:clamp(1.5rem,3vw,2rem)}h3{font-size:1.15rem}
+p{margin:.4em 0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:.5em 1em}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--young);outline-offset:2px}
+.btn{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.btn.j{background:var(--young);border-color:var(--young);color:#fff}.btn.a{background:var(--elder);border-color:var(--elder);color:#fff}
+.ghost{background:transparent}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.top{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:center;padding:.7rem max(4vw,14px);border-bottom:2px solid var(--line);background:var(--card)}
+.brand{font:800 1.3rem Archivo,sans-serif;letter-spacing:.02em}.brand small{font:400 .8rem "Atkinson Hyperlegible";color:var(--mute);margin-left:.4em}
+#map{display:flex;gap:.35rem;flex-wrap:wrap;flex:1}
+.step{font-size:.85rem;padding:.25em .7em;border-radius:99px;border:2px solid var(--line);color:var(--mute);white-space:nowrap}
+.step.now{border-color:var(--hot);color:var(--hot);font-weight:700}.step.done{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.tools{display:flex;gap:.4rem}.tools button{min-height:40px;padding:.3em .8em}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hud{background:var(--hotbg);border-bottom:2px solid var(--line);padding-block:14px}
+.hud .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:1rem;align-items:center}
+.count{font:800 clamp(2rem,6vw,3.6rem)/1 Archivo,sans-serif;color:var(--hot);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:12px;border-radius:9px;background:var(--card);border:1px solid var(--line);overflow:hidden;margin:.5rem 0}
+.bar i{display:block;height:100%;background:var(--hot);transition:width .8s}
+.net{width:100%;height:150px;display:block}
+.net line{stroke:var(--line);stroke-width:1.2}.net circle{fill:var(--line)}
+.net .on{stroke:var(--hot);fill:var(--hot)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2rem;align-items:center}
+.hero .net{height:clamp(220px,34vw,360px)}
+.lead{font-size:1.2rem;max-width:36em}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-top:1.4rem}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:1.2rem}
+.card h3{margin-bottom:.3rem}
+.card.hl{border-color:var(--elder)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin:0;padding:0;list-style:none;counter-reset:h}
+.how li{counter-increment:h;padding-left:2.6rem;position:relative}
+.how li::before{content:counter(h);position:absolute;left:0;top:0;width:2rem;height:2rem;border-radius:50%;background:var(--elder);color:#fff;display:grid;place-items:center;font-weight:700}
+.how li:nth-child(even)::before{background:var(--young)}
+.note{font-size:.88rem;color:var(--mute)}
+.code{font:800 1.6rem Archivo,sans-serif;letter-spacing:.14em}
+.panes{display:grid;gap:1.2rem;grid-template-columns:minmax(0,1fr)}
+.panes.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.panes.face{grid-template-columns:minmax(0,1fr)}.panes.face .pane.a{transform:rotate(180deg)}
+.pane{border-radius:20px;border:3px solid var(--line);background:var(--card);padding:clamp(14px,2vw,24px);position:relative}
+.pane.j{border-color:var(--young)}.pane.a{border-color:var(--elder)}
+.pane.veil .body{filter:blur(14px);pointer-events:none;user-select:none}
+.veiltxt{display:none}.pane.veil .veiltxt{display:block;position:absolute;inset:5rem 1rem auto;text-align:center;font-weight:700;z-index:2}
+.who{display:flex;justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
+.tag{font-weight:700;padding:.25em .8em;border-radius:99px;color:#fff;white-space:nowrap}
+.tag.j{background:var(--young)}.tag.a{background:var(--elder)}
+.chip{font-size:.85rem;color:var(--mute)}
+.cols{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:1rem}
+.dossier{border-radius:14px;padding:1rem}.pane.j .dossier{background:var(--youngbg)}.pane.a .dossier{background:var(--elderbg)}
+.lbl{font-size:.85rem;font-weight:700;color:var(--mute);margin-bottom:.3rem}
+.dossier dl{margin:.6rem 0 0}.dossier dt{font-weight:700}.dossier dd{margin:0 0 .7rem}
+.doc{white-space:pre-line;background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:.8rem;margin:.6rem 0;font-size:.98rem}
+.doc.old{font-family:Georgia,serif}
+.lock{border:2px solid var(--line);border-radius:14px;padding:1rem}
+.q{margin:.8rem 0}.q>p{font-weight:700}
+.opts{display:flex;flex-wrap:wrap;gap:.45rem}
+.opt{text-align:left;font-size:.98rem}.opt[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.num{width:8em;padding:.55em .7em;border-radius:10px;border:2px solid var(--line);background:var(--card);font-size:1rem}
+.open{background:var(--okbg);border-color:var(--ok)}.open b{color:var(--ok)}
+.pkok{padding:.6rem;border-radius:10px;margin-top:.8rem}
+.err{color:var(--hot);font-weight:700}
+.learnc{background:var(--okbg);border-color:var(--ok);margin-bottom:1rem}
+.post{border:2px solid var(--line);border-radius:16px;padding:1rem;background:var(--card);max-width:640px;margin:1rem 0}
+.post .h{display:flex;gap:.6rem;align-items:center}
+.av{width:42px;height:42px;border-radius:50%;background:var(--hot);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.post .meta{font-size:.85rem;color:var(--mute)}
+.post .txt{font-size:1.08rem;margin:.6rem 0}
+.post .st{display:flex;gap:1rem;flex-wrap:wrap;font-size:.88rem;color:var(--mute);font-variant-numeric:tabular-nums}
+.voices{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;margin:1rem 0}
+.voice{border:2px solid var(--line);border-radius:14px;padding:.8rem;background:var(--card);display:grid;gap:.4rem}
+.wave{display:flex;gap:3px;align-items:center;height:28px}.wave i{flex:1;background:var(--elder);border-radius:2px;opacity:.6}
+.msgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem;margin:1rem 0}
+.msg{border:2px dashed var(--line);border-radius:14px;padding:1rem}.msg.done{border-style:solid;border-color:var(--ok);background:var(--okbg)}
+.feed{display:grid;gap:.5rem;margin:.6rem 0}
+.fi{display:grid;grid-template-columns:2rem minmax(0,1fr) auto;gap:.6rem;align-items:center;border:2px solid var(--line);border-radius:12px;padding:.5rem .7rem;background:var(--card)}
+.fi .rk{font:800 1.2rem Archivo,sans-serif}.fi.bad{border-color:var(--hot)}.fi.good{border-color:var(--ok)}
+.fi small{color:var(--mute);display:block}
+.tbl{width:100%;border-collapse:collapse;font-size:.92rem}.tbl th,.tbl td{padding:.4rem .5rem;border-bottom:1px solid var(--line);text-align:left}.tbl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.slider{display:grid;gap:.3rem;margin:.6rem 0}input[type=range]{width:100%;accent-color:var(--ink);height:36px}
+.joint{margin-top:1.2rem;border-top:3px dashed var(--line);padding-top:1rem}
+.status{padding:.6rem .8rem;border-radius:10px;font-weight:700}
+.status.bad{background:var(--hotbg);color:var(--hot)}.status.good{background:var(--okbg);color:var(--ok)}
+.scale{display:flex;gap:.35rem;flex-wrap:wrap}.scale button{min-width:48px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin:.8rem 0}
+.big{font:800 2rem Archivo,sans-serif}
+.check{display:flex;gap:.6rem;align-items:flex-start;margin:.5rem 0}.check input{width:24px;height:24px;flex:none;margin-top:.1rem}
+.wk td,.wk th{text-align:center}.wk td:first-child,.wk th:first-child{text-align:left}.wk input{width:24px;height:24px}
+textarea{width:100%;min-height:90px;border-radius:10px;border:2px solid var(--line);background:var(--card);padding:.6rem;font-size:1rem}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.8rem 1.2rem;border-radius:14px;font-weight:700;max-width:min(92vw,560px);opacity:0;pointer-events:none;transition:opacity .3s;z-index:9}
+#toast.show{opacity:1}
+.shake{animation:sh .4s}@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}.bar i{transition:none}}
+@media(max-width:900px){.panes.two{grid-template-columns:minmax(0,1fr)}.brand{flex:1}#map{order:3;flex-basis:100%}}
+@media(max-width:700px){.hero,.hud .wrap{grid-template-columns:minmax(0,1fr)}.net{height:110px}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">CROSSFEED<small>prototype v2</small></div>
+  <nav id="map" aria-label="Salles"></nav>
+  <div class="tools"><button id="bigbtn" title="Agrandir le texte">A+</button><button id="quit" hidden>Quitter</button></div>
+</header>
+<section id="hud" class="band hud" hidden aria-live="polite">
+  <div class="wrap">
+    <div>
+      <div class="lbl">Partages de la rumeur sur Loop</div>
+      <div class="count" id="cnt">12 000</div>
+      <div class="bar"><i id="barf" style="width:1%"></i></div>
+      <div class="note" id="hudnote">Arrêtez-la avant 1 000 000 de partages.</div>
+    </div>
+    <svg class="net" id="net" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+  </div>
+</section>
+<main id="app"><div class="band wrap"><h1>CROSSFEED</h1><p>Chargement du prototype…</p></div></main>
+<div id="toast" role="status"></div>
+<script>
+{
+/* ---------- contenu (encodé pour ne pas lire les réponses dans la source) ---------- */
+const C=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob("eyJydW1vciI6eyJ1IjoiQHZlcml0ZV9lY2hvdmlsbGUiLCJsIjo5MDAsImMiOjI0MDAsInMiOjUxMDAsInQiOiJQT1YgOiBsYSBtYWlyaWUgZOKAmcOJY2hvdmlsbGUgcXVpIHPDqG1lIGxlIFdpLUZpIGV0IHLDqWNvbHRlIGxhIHRlbXDDqnRlLiBMYSBtw6lkaWF0aMOocXVlIHZhIGRldmVuaXIgdW4gZGF0YSBjZW50ZXIsIGPigJllc3QgYWN0w6kuIElscyBvbnQgZ2hvc3TDqSB0b3V0IGxlIG1vbmRlIMOgIGxhIHLDqXVuaW9uLiBSYXRpbyBsYSBtYWlyaWUuIFBBUlRBR0UgQVZBTlQgU1VQUFJFU1NJT04gISEifSwicG9zdHMiOlt7ImlkIjoiQSIsInUiOiJAdmVyaXRlX2VjaG92aWxsZSIsInQiOiJSdW1ldXIgOiDCqyBsYSBtw6lkaWF0aMOocXVlIHZhIGRldmVuaXIgdW4gZGF0YSBjZW50ZXIgwrsiLCJsIjo5MDAsImMiOjI0MDAsInMiOjUxMDAsInNyYyI6IkF1Y3VuZSBzb3VyY2UiLCJyIjowfSx7ImlkIjoiQiIsInUiOiJAbWFpcmllX2VjaG92aWxsZSIsInQiOiJIb3JhaXJlcyBk4oCZw6l0w6kgZGUgbGEgbcOpZGlhdGjDqHF1ZSIsImwiOjMwMCwiYyI6MjAsInMiOjQwLCJzcmMiOiJDb21wdGUgb2ZmaWNpZWwiLCJyIjoxfSx7ImlkIjoiQyIsInUiOiJAbWlub3VfcGlhbmlzdGUiLCJ0IjoiVmlkw6lvIDogdW4gY2hhdCBqb3VlIGR1IHBpYW5vIiwibCI6NDAwMCwiYyI6MzAwLCJzIjo5MDAsInNyYyI6IkRpdmVydGlzc2VtZW50IiwiciI6MC4zfSx7ImlkIjoiRCIsInUiOiJAbGVjaG9fZWNob3ZpbGxlIiwidCI6IkzigJnDiWNobyA6IMKrIExhIG1haXJpZSBkw6ltZW50IHRvdXQgcHJvamV0IGRlIGRhdGEgY2VudGVyIMK7IiwibCI6NDAwLCJjIjoxNTAsInMiOjYwMCwic3JjIjoiSm91cm5hbCBsb2NhbCwgMiBzb3VyY2VzIiwiciI6MX1dLCJ2b2ljZXMiOlt7InQiOiJNZXMgY2hlcnMgY29uY2l0b3llbnMsIGxhIG3DqWRpYXRow6hxdWUgcmVzdGUgb3V2ZXJ0ZSBjZXQgw6l0w6ksIGF1eCBob3JhaXJlcyBoYWJpdHVlbHMuIEplIHZvdXMgcmVtZXJjaWUgZGUgdm90cmUgY29uZmlhbmNlLiBCaWVuIMOgIHZvdXMuIiwibiI6IlJlc3BpcmF0aW9uIGF1ZGlibGUgZW50cmUgbGVzIHBocmFzZXMuIEzDqWdlciBicnVpdCBkZSBidXJlYXUuIER1csOpZSA6IDIxIHNlY29uZGVzLiIsInAiOjEsInIiOjAuOTV9LHsidCI6IlNhbHV0IHRvdXQgbGUgbW9uZGUgISBCb24sIGPigJllc3Qgb2ZmaWNpZWwgOiBsYSBtw6lkaWF0aMOocXVlIGZlcm1lIGx1bmRpIHBvdXIgbGUgZGF0YSBjZW50ZXIuIFBhcnRhZ2V6IHZpdGUuIENpYW8gISIsIm4iOiJBdWN1bmUgcmVzcGlyYXRpb24uIExlcyDCqyBzIMK7IHNvbm5lbnQgbcOpdGFsbGlxdWVzLiBTaWxlbmNlIGRlIGZvbmQgcGFyZmFpdC4gQ291cHVyZSBuZXR0ZSDDoCA3IHNlY29uZGVzLiIsInAiOjEuMzUsInIiOjEuMTV9LHsidCI6Ik1lcyBjaGVycyBjb25jaXRveWVucywgc3VpdGUgYXV4IHJ1bWV1cnMsIGplIGNvbmZpcm1lIHF14oCZYXVjdW4gcHJvamV0IGRlIGRhdGEgY2VudGVyIG7igJlleGlzdGUuIEJpZW4gw6Agdm91cy4iLCJuIjoiRW5yZWdpc3Ryw6kgYXUgdMOpbMOpcGhvbmUgOiBncsOpc2lsbGVtZW50cywgdm9peCB1biBwZXUgbG9pbnRhaW5lLiBSZXNwaXJhdGlvbiBhdWRpYmxlLiIsInAiOjAuOSwiciI6MC45fV0sInJvb21zIjpbeyJpZCI6InIxIiwidCI6IkTDqWNvZGVyIiwiYnJpZWYiOiJDZSBwb3N0IGNpcmN1bGUgc3VyIExvb3AsIGxlIHLDqXNlYXUgZOKAmcOJY2hvdmlsbGUuIFBvdXIgY29tcHJlbmRyZSBjZSBxdeKAmWlsIGRpdCB2cmFpbWVudCwgaWwgZmF1dCBs4oCZYXJnb3QgZOKAmWF1am91cmTigJlodWkgZXQgbGEgY3VsdHVyZSBk4oCZaGllci4iLCJzaGFyZWQiOiJwb3N0IiwiZG9zIjp7ImoiOnsiaCI6IlZvdHJlIGxleGlxdWUgZHUgd2ViIiwiaW50cm8iOiJWb3VzIMOqdGVzIGzigJlleHBlcnQgZHUgbGFuZ2FnZSBkZXMgcsOpc2VhdXguIExpc2V6IGNlcyBkw6lmaW5pdGlvbnMgw6Agdm90cmUgcGFydGVuYWlyZSBxdWFuZCBpbCBlbiBhIGJlc29pbi4iLCJkbCI6W1siUE9WIiwiwqsgUG9pbnQgb2YgdmlldyDCuyA6IHVuZSBzY8OobmUgaW1hZ2luw6llIG91IGpvdcOpZS4gQ2UgbuKAmWVzdCBwYXMgdW4gdMOpbW9pZ25hZ2UuIl0sWyJHaG9zdGVyIiwiSWdub3JlciBxdWVscXXigJl1biwgbmUgcGx1cyBsdWkgcsOpcG9uZHJlIGR1IHRvdXQuIl0sWyJSYXRpbyIsIlF1YW5kIGxlcyByw6lwb25zZXMgw6AgdW4gcG9zdCBmb250IHBsdXMgZGUgcsOpYWN0aW9ucyBxdWUgbGUgcG9zdCBsdWktbcOqbWUgOiBiZWF1Y291cCBkZSBnZW5zIGxlIGNvbnRyZWRpc2VudC4iXSxbIsKrIEPigJllc3QgYWN0w6kgwrsiLCJGb3JtdWxlIHBvdXIgcHLDqXNlbnRlciB1bmUgaW5mbyBjb21tZSBjZXJ0YWluZSwgc2FucyBkb25uZXIgZGUgc291cmNlLiJdXX0sImEiOnsiaCI6IlZvcyBwcm92ZXJiZXMgZXQgYXJjaGl2ZXMiLCJpbnRybyI6IlZvdXMgw6p0ZXMgbOKAmWV4cGVydCBkZSBsYSBjdWx0dXJlIGTigJlhdmFudCBsZXMgcsOpc2VhdXguIExpc2V6IGNlcyBmaWNoZXMgw6Agdm90cmUgcGFydGVuYWlyZSBxdWFuZCBpbCBlbiBhIGJlc29pbi4iLCJkbCI6W1siUXVpIHPDqG1lIGxlIHZlbnQgcsOpY29sdGUgbGEgdGVtcMOqdGUiLCJQcm92ZXJiZSB0aXLDqSBkZSBsYSBCaWJsZSwgZHUgbGl2cmUgZOKAmU9zw6llIDogY2VsdWkgcXVpIHByb3ZvcXVlIGRlcyB0cm91YmxlcyBz4oCZZXhwb3NlIMOgIGJpZW4gcGlyZS4iXSxbIkxlIGTDqXRvdXJuZW1lbnQiLCJEYW5zIGxlIHBvc3QsIGxlIG1vdCDCqyB2ZW50IMK7IGEgw6l0w6kgcmVtcGxhY8OpIHBhciDCqyBXaS1GaSDCuyA6IGzigJlhdXRldXIgYWNjdXNlIGxhIG1haXJpZSBkZSBwcm92b3F1ZXIgbGEgY29sw6hyZSBhdmVjIGxhIHRlY2hub2xvZ2llLiJdLFsiSWwgbuKAmXkgYSBwYXMgZGUgZnVtw6llIHNhbnMgZmV1IiwiUHJvdmVyYmUgc291dmVudCB1dGlsaXPDqSBwb3VyIGp1c3RpZmllciB1bmUgcnVtZXVy4oCmIGFsb3JzIHF14oCZdW5lIGZ1bcOpZSBwZXV0IHRyw6hzIGJpZW4gw6p0cmUgZmFicmlxdcOpZS4iXV19fSwibG9jayI6eyJqIjpbeyJxIjoiUXVlbCBtb3QgZHUgcHJvdmVyYmUgZOKAmW9yaWdpbmUgYSDDqXTDqSByZW1wbGFjw6kgcGFyIMKrIFdpLUZpIMK7ID8iLCJvIjpbImxlIGdyYWluIiwibGUgdmVudCIsImxlIGZldSIsImxhIHBsdWllIl0sImsiOjF9LHsicSI6IkRlIHF1ZWwgbGl2cmUgdmllbnQgY2UgcHJvdmVyYmUgPyIsIm8iOlsiTGVzIEZhYmxlcyBkZSBMYSBGb250YWluZSIsIkxlIGxpdnJlIGTigJlPc8OpZSwgZGFucyBsYSBCaWJsZSIsIkxlcyBNaXPDqXJhYmxlcyIsIlVuIGRpY3RvbiBicmV0b24iXSwiayI6MX0seyJxIjoiUXVlbCBwcm92ZXJiZSBzZXJ0IHNvdXZlbnQsIMOgIHRvcnQsIMOgIGp1c3RpZmllciB1bmUgcnVtZXVyID8iLCJvIjpbIklsIG7igJl5IGEgcGFzIGRlIGZ1bcOpZSBzYW5zIGZldSIsIlF1aSB2aXZyYSB2ZXJyYSIsIkzigJloYWJpdCBuZSBmYWl0IHBhcyBsZSBtb2luZSIsIkFwcsOocyBsYSBwbHVpZSBsZSBiZWF1IHRlbXBzIl0sImsiOjB9XSwiYSI6W3sicSI6IkxlIHBvc3QgY29tbWVuY2UgcGFyIMKrIFBPViDCuy4gQ2VsYSB2ZXV0IGRpcmUgcXVl4oCmIiwibyI6WyJs4oCZYXV0ZXVyIGEgYXNzaXN0w6kgw6AgbGEgc2PDqG5lIiwiY+KAmWVzdCB1bmUgc2PDqG5lIGltYWdpbsOpZSwgam91w6llIiwiY+KAmWVzdCB1biBzb25kYWdlIG9mZmljaWVsIiwiY+KAmWVzdCB1biBtZXNzYWdlIGRlIGxhIG1haXJpZSJdLCJrIjoxfSx7InEiOiLCqyBJbHMgb250IGdob3N0w6kgdG91dCBsZSBtb25kZSDCuyBzaWduaWZpZeKApiIsIm8iOlsiaWxzIG9udCBtZW50aSIsImlscyBvbnQgaWdub3LDqSBsZXMgZ2VucyBzYW5zIHLDqXBvbmRyZSIsImlscyBvbnQgZmFpdCBwZXVyIiwiaWxzIG9udCBzdXBwcmltw6kgdW4gcG9zdCJdLCJrIjoxfSx7InEiOiLCqyBSYXRpbyBsYSBtYWlyaWUgwrsgdmV1dCBkaXJlIHF1ZeKApiIsIm8iOlsibGEgbWFpcmllIGEgcGx1cyBk4oCZYWJvbm7DqXMiLCJiZWF1Y291cCBkZSBnZW5zIGNvbnRyZWRpc2VudCBsYSBtYWlyaWUiLCJsYSBtYWlyaWUgYSDDqXTDqSBwaXJhdMOpZSIsImPigJllc3QgdW4gY2FsY3VsIGRlIHBvdXJjZW50YWdlIl0sImsiOjF9XX0sImxlYXJuIjoiTGVzIG3DqG1lcyByZWN5Y2xlbnQgbGEgY3VsdHVyZSBkZSB0b3V0ZXMgbGVzIGfDqW7DqXJhdGlvbnMgOiBzYW5zIGxlIGNvbnRleHRlLCBvbiBuZSBjb21wcmVuZCBuaSBsYSBibGFndWUsIG5pIGxhIG1hbmlwdWxhdGlvbi4iLCJhc2siOlsiUXVlbCBtb3QgZHUgd2ViIG91IHF1ZWwgcHJvdmVyYmUgYXZlei12b3VzIGTDqWNvdXZlcnQgZ3LDomNlIMOgIGzigJlhdXRyZSA/IiwiQXZlei12b3VzIGTDqWrDoCBwYXJ0YWfDqSB1biBwb3N0IHNhbnMgw6p0cmUgc8O7ciBkZSBs4oCZYXZvaXIgY29tcHJpcyA/Il19LHsiaWQiOiJyMiIsInQiOiJEw6lqw6AgdnUiLCJicmllZiI6IkxhIHJ1bWV1ciByZXZpZW50IGVuIHZpZMOpby4gQ2hhY3VuIGRlIHZvdXMgZMOpdGllbnQgdW5lIHZlcnNpb24gZGlmZsOpcmVudGUgZGUgbGEgbcOqbWUgaGlzdG9pcmUuIENvbXBhcmV6LWxlcyDDoCB2b2l4IGhhdXRlLiIsImRvcyI6eyJqIjp7ImgiOiJMYSB2aWTDqW8gY291cnRlIHF1aSB0b3VybmUiLCJpbnRybyI6IlRyYW5zY3JpcHRpb24gZOKAmXVuZSB2aWTDqW8gZGUgNDUgc2Vjb25kZXMgcHVibGnDqWUgc3VyIExvb3AuIiwiZG9jIjoiQGVjaG9faW5zaWRlciDCtyAyMTAgMDAwIHZ1ZXNcbsKrIFNUT1JZIFRJTUUgOiBtYSBjb3VzaW5lIGJvc3NlIMOgIGxhIG1haXJpZSwgZWxsZSBt4oCZYSB0b3V0IGRpdC4gSWxzIHZvbnQgZmVybWVyIGxhIG3DqWRpYXRow6hxdWUgcG91ciB1biBkYXRhIGNlbnRlci4gTGVzIG3DqWRpYXMgbuKAmWVuIHBhcmxlbnQgUEFTLiBQYXJ0YWdlIMOgIDEwIHBvdGVzLCBzaW5vbiBjZSBzZXJhIHRyb3AgdGFyZCA6IGpldWRpIGPigJllc3Qgdm90w6kuIENldHRlIHZpZMOpbyB2YSDDqnRyZSBzdXBwcmltw6llLiDCuyJ9LCJhIjp7ImgiOiJMYSBsZXR0cmUgZXQgbGEgY291cHVyZSBkZSBwcmVzc2UiLCJpbnRybyI6IlJldHJvdXbDqWVzIGRhbnMgdW4gdGlyb2lyIGRlIGxhIG3DqWRpYXRow6hxdWUuIiwiZG9jIjoiTEVUVFJFIMOAIEZBSVJFIFNVSVZSRSAocmXDp3VlIGVuIDE5OTQpXG7CqyBVbmUgcGVyc29ubmUgYmllbiBwbGFjw6llIMOgIGxhIG1haXJpZSBs4oCZYWZmaXJtZSA6IGxhIGJpYmxpb3Row6hxdWUgc2VyYSByYXPDqWUgcG91ciBjb25zdHJ1aXJlIHVuIHBhcmtpbmcuIExlcyBqb3VybmF1eCBzZSB0YWlzZW50LiBSZWNvcGlleiBjZXR0ZSBsZXR0cmUgZXQgZW52b3llei1sYSDDoCAxMCBwZXJzb25uZXMgYXZhbnQgdmVuZHJlZGksIHNpbm9uIGlsIHNlcmEgdHJvcCB0YXJkLiDCu1xuXG5M4oCZw4lDSE8gROKAmcOJQ0hPVklMTEUsIDEyIG1hcnMgMTk5NFxuwqsgUGFya2luZyA6IGxhIG1haXJpZSBkw6ltZW50LiBMYSBsZXR0cmUgYW5vbnltZSBxdWkgY2lyY3VsZSBuZSByZXBvc2Ugc3VyIGF1Y3VuIGRvY3VtZW50LiDCuyIsIm9sZCI6MX19LCJsb2NrIjp7ImoiOlt7InEiOiJFbiBxdWVsbGUgYW5uw6llIGxhIG3Dqm1lIHJ1bWV1ciBjaXJjdWxhaXQtZWxsZSBkw6lqw6AgPyIsIm4iOjEsImsiOjE5OTR9LHsicSI6IsOAIGzigJnDqXBvcXVlLCBxdeKAmWVzdC1jZSBxdWkgZGV2YWl0IHJlbXBsYWNlciBsZSBiw6J0aW1lbnQgPyIsIm8iOlsidW5lIHBpc2NpbmUiLCJ1biBwYXJraW5nIiwidW4gc3VwZXJtYXJjaMOpIiwidW4gZGF0YSBjZW50ZXIiXSwiayI6MX0seyJxIjoiUXXigJlhIHLDqXBvbmR1IGxhIG1haXJpZSDDoCBs4oCZw6lwb3F1ZSwgc2Vsb24gbGUgam91cm5hbCA/IiwibyI6WyJFbGxlIGEgY29uZmlybcOpIiwiRWxsZSBhIGTDqW1lbnRpIDogYXVjdW4gZG9jdW1lbnQiLCJFbGxlIG7igJlhIHJpZW4gZGl0IiwiRWxsZSBhIHBvcnTDqSBwbGFpbnRlIl0sImsiOjF9XSwiYSI6W3sicSI6IlF1aSBlc3QgbGEgwqsgc291cmNlIMK7IGRlIGxhIHZpZMOpbyA/IiwibyI6WyJ1biBkb2N1bWVudCBvZmZpY2llbCIsImxhIGNvdXNpbmUgZGUgbOKAmWF1dGV1ciwgwqsgcXVpIGJvc3NlIMOgIGxhIG1haXJpZSDCuyIsInVuIGpvdXJuYWxpc3RlIiwidW4gcmFwcG9ydCBkZSBwb2xpY2UiXSwiayI6MX0seyJxIjoiw4AgY29tYmllbiBkZSBwZXJzb25uZXMgbGEgdmlkw6lvIGRlbWFuZGUtdC1lbGxlIGRlIHRyYW5zbWV0dHJlID8iLCJvIjpbIjMiLCIxMCIsIjEwMCIsInRvdXMgdm9zIGNvbnRhY3RzIl0sImsiOjF9LHsicSI6IlF1ZWwgam91ciwgc2Vsb24gbGEgdmlkw6lvLCB0b3V0IHNlcmFpdCDCqyB2b3TDqSDCuyA/IiwibyI6WyJsdW5kaSIsImpldWRpIiwidmVuZHJlZGkiLCJzYW1lZGkiXSwiayI6MX1dfSwibGVhcm4iOiJMZXMgY2FudWxhcnMgc29udCByZWN5Y2zDqXMgOiBzb3VyY2UgZmxvdWUsIMKrIGxlcyBtw6lkaWFzIHNlIHRhaXNlbnQgwrssIHVyZ2VuY2UgZXQgY2hhw65uZSBkZSBwYXJ0YWdlLiBMZXMgaGFtZcOnb25zIMOpbW90aW9ubmVscyBuZSBjaGFuZ2VudCBwYXMsIHNldWwgbGUgc3VwcG9ydCBjaGFuZ2UuIiwiYXNrIjpbIlF1ZWxzIHBvaW50cyBjb21tdW5zIHZveWV6LXZvdXMgZW50cmUgbGEgbGV0dHJlIGV0IGxhIHZpZMOpbyA/IiwiQXZlei12b3VzIGTDqWrDoCByZcOndSB1bmUgY2hhw65uZSAoY291cnJpZXIsIFNNUywgV2hhdHNBcHAsIHZpZMOpbykgPyJdfSx7ImlkIjoicjMiLCJ0IjoiTGEgTWFjaGluZSIsImJyaWVmIjoiUG91cnF1b2kgbGEgcnVtZXVyIGFycml2ZS10LWVsbGUgZW4gcHJlbWllciBkYW5zIGxlcyBmaWxzID8gQ29tcHJlbmV6IGNvbW1lbnQgTG9vcCBjbGFzc2UgbGVzIHBvc3RzLCBjb21wYXJleiBhdmVjIHVuIHLDqWRhY3RldXIgZGUgam91cm5hbCwgcHVpcyBjb25zdHJ1aXNleiBlbnNlbWJsZSB1biBmaWwgcGx1cyBqdXN0ZS4iLCJzaGFyZWQiOiJmZWVkIiwiZG9zIjp7ImoiOnsiaCI6IkNvbW1lbnQgbWFyY2hlIGxlIGZpbCDCqyBQb3VyIHRvaSDCuyBkZSBMb29wIiwiaW50cm8iOiJWb3VzIGNvbm5haXNzZXogbGVzIGFsZ29yaXRobWVzIGRlIHJlY29tbWFuZGF0aW9uLiBWb2ljaSBsYSBmb3JtdWxlIGRlIExvb3AgOiIsImRvYyI6IlNjb3JlID0gbGlrZXMgKyAzIMOXIGNvbW1lbnRhaXJlcyArIDUgw5cgcGFydGFnZXNcblxuVW4gY29tbWVudGFpcmUgZW4gY29sw6hyZSBjb21wdGUgMyBmb2lzIHBsdXMgcXXigJl1biBsaWtlLiBVbiBwYXJ0YWdlIGNvbXB0ZSA1IGZvaXMgcGx1cy4gTGUgcG9zdCBhdSBzY29yZSBsZSBwbHVzIMOpbGV2w6kgcGFzc2UgZW4gcHJlbWllci4gTGEgdsOpcml0w6kgZHUgY29udGVudSBu4oCZZW50cmUgcGFzIGRhbnMgbGUgY2FsY3VsLiJ9LCJhIjp7ImgiOiJMZXMgcsOoZ2xlcyBkdSByw6lkYWN0ZXVyIGVuIGNoZWYgKDE5ODUpIiwiaW50cm8iOiJWb3VzIHNhdmV6IGNvbW1lbnQgb24gY2hvaXNpc3NhaXQgbGEgdW5lIGTigJl1biBqb3VybmFsLiBWb2ljaSBsZXMgcsOoZ2xlcyBkZSBM4oCZw4ljaG8gZOKAmcOJY2hvdmlsbGUgOiIsImRvYyI6IjEuIExhIHVuZSB2YSDDoCBs4oCZaW5mb3JtYXRpb24gdsOpcmlmacOpZSBwYXIgZGV1eCBzb3VyY2VzLCBxdWkgY29uY2VybmUgbGUgcGx1cyBk4oCZaGFiaXRhbnRzLlxuMi4gVW5lIHJ1bWV1ciBzYW5zIHNvdXJjZSBu4oCZZXN0IGphbWFpcyBwdWJsacOpZSA6IG9uIGVucXXDqnRlIGTigJlhYm9yZC5cbjMuIExlIGRpdmVydGlzc2VtZW50IHZhIGVuIGRlcm5pw6hyZSBwYWdlLiIsIm9sZCI6MX19LCJsb2NrIjp7ImoiOlt7InEiOiJRdWVsIHBvc3QgdW4gcsOpZGFjdGV1ciBkZSAxOTg1IGF1cmFpdC1pbCBtaXMgZW4gdW5lID8iLCJvIjpbIkEiLCJCIiwiQyIsIkQiXSwiayI6M30seyJxIjoiUXXigJlhdXJhaXQtaWwgZmFpdCBkZSBsYSBydW1ldXIgKHBvc3QgQSkgPyIsIm8iOlsiTGEgbWV0dHJlIGVuIHVuZSIsIk5lIHBhcyBsYSBwdWJsaWVyIHNhbnMgZW5xdcOqdGUiLCJMYSBtZXR0cmUgZW4gZGVybmnDqHJlIHBhZ2UiLCJMYSBwdWJsaWVyIGRhbnMgbGUgY291cnJpZXIgZGVzIGxlY3RldXJzIl0sImsiOjF9LHsicSI6IkNvbWJpZW4gZGUgc291cmNlcyBmYWxsYWl0LWlsIHBvdXIgZmFpcmUgbGEgdW5lID8iLCJvIjpbIlVuZSBzZXVsZSIsIkRldXgiLCJUcm9pcyIsIkF1Y3VuZSJdLCJrIjoxfV0sImEiOlt7InEiOiJRdWVsIHBvc3QgbGUgZmlsIMKrIFBvdXIgdG9pIMK7IGRlIExvb3AgbWV0LWlsIGVuIHByZW1pZXIgPyIsIm8iOlsiQSIsIkIiLCJDIiwiRCJdLCJrIjowfSx7InEiOiJQb3VyIExvb3AsIGNvbWJpZW4gdmF1dCB1biBwYXJ0YWdlIHBhciByYXBwb3J0IMOgIHVuIGxpa2UgPyIsIm8iOlsiQXV0YW50IiwiMyBmb2lzIHBsdXMiLCI1IGZvaXMgcGx1cyIsIjEwIGZvaXMgcGx1cyJdLCJrIjoyfSx7InEiOiJRdWVsIHBvc3QgTG9vcCBtZXQtaWwgZW4gZGV1eGnDqG1lIHBvc2l0aW9uID8iLCJvIjpbIkEiLCJCIiwiQyIsIkQiXSwiayI6Mn1dfSwibGVhcm4iOiJMZSBjbGFzc2VtZW50IHBhciBlbmdhZ2VtZW50IGZhdm9yaXNlIGNlIHF1aSBpbmRpZ25lLiBNw6psZXIgZW5nYWdlbWVudCBldCBmaWFiaWxpdMOpLCBjb21tZSBsZSBmYWlzYWl0IHVuIHLDqWRhY3RldXIsIGNoYW5nZSBjZSBxdWkgYXJyaXZlIGVuIHByZW1pZXIuIExlcyBvcHRpb25zIGV4aXN0ZW50IGTDqWrDoCA6IHLDqWluaXRpYWxpc2VyIHNvbiBmaWwsIG91IGNob2lzaXIgdW4gZmlsIG5vbiBwZXJzb25uYWxpc8OpIChvYmxpZ2F0b2lyZSBkYW5zIGzigJlVRSkuIiwiYXNrIjpbIlF1ZWwgcsOpZ2xhZ2UgZGUgZmlsIGNob2lzaXJpZXotdm91cyBwb3VyIHZvcyBwcm9jaGVzID8iLCJTYXZpZXotdm91cyBxdeKAmW9uIHBldXQgcsOpaW5pdGlhbGlzZXIgc2VzIHJlY29tbWFuZGF0aW9ucyA/Il19LHsiaWQiOiJyNCIsInQiOiJMYSBWb2l4IiwiYnJpZWYiOiJUcm9pcyBtZXNzYWdlcyB2b2NhdXggZGUgbGEgbWFpcmUgKGZpY3RpdmUpIGTigJnDiWNob3ZpbGxlIGNpcmN1bGVudC4gTOKAmXVuIGTigJlldXggZXN0IHVuZSB2b2l4IGNsb27DqWUgcGFyIHVuZSBJQS4gw4ljb3V0ZXotbGVzIGV0IGNyb2lzZXogdm9zIHNhdm9pcnMuIiwic2hhcmVkIjoidm9pY2UiLCJkb3MiOnsiaiI6eyJoIjoiTGVzIGluZGljZXMgZOKAmXVuZSB2b2l4IGNsb27DqWUiLCJpbnRybyI6IlZvdXMgc2F2ZXogcmVww6lyZXIgbGVzIGTDqWZhdXRzIGRlcyB2b2l4IGfDqW7DqXLDqWVzIHBhciBJQS4gRXhwbGlxdWV6LWxlcyDDoCB2b3RyZSBwYXJ0ZW5haXJlLiIsImRsIjpbWyJQYXMgZGUgcmVzcGlyYXRpb24iLCJVbmUgdm9peCBjbG9uw6llIGVuY2hhw65uZSBzb3V2ZW50IGxlcyBwaHJhc2VzIHNhbnMgcmVzcGlyZXIgbmkgZmFpcmUgZGUgYnJ1aXRzIGRlIGJvdWNoZS4iXSxbIlNpZmZsYW50ZXMgbcOpdGFsbGlxdWVzIiwiTGVzIMKrIHMgwrsgZXQgbGVzIMKrIGNoIMK7IHNvbm5lbnQgbcOpdGFsbGlxdWVzIG91IMOpdG91ZmbDqXMuIl0sWyJTaWxlbmNlIHRyb3AgcGFyZmFpdCIsIlVuIGZvbmQgc29ub3JlIHRvdGFsZW1lbnQgdmlkZSBlc3Qgc3VzcGVjdCA6IHVuIHZyYWkgZW5yZWdpc3RyZW1lbnQgYSB0b3Vqb3VycyB1biBwZXUgZGUgYnJ1aXQuIl0sWyJBdHRlbnRpb24gYXUgcGnDqGdlIiwiRGVzIGdyw6lzaWxsZW1lbnRzIGRlIHTDqWzDqXBob25lIG5lIHNvbnQgUEFTIHVuIHNpZ25lIGRlIGNsb25hZ2UgOiBj4oCZZXN0IGp1c3RlIHVuZSBtYXV2YWlzZSBsaWduZS4iXV0sImRvYyI6IkFOQUxZU0UgQUNPVVNUSVFVRVxuTWVzc2FnZSAxIDogUmVzcGlyYXRpb24gYXVkaWJsZSBlbnRyZSBsZXMgcGhyYXNlcy4gTMOpZ2VyIGJydWl0IGRlIGJ1cmVhdS4gRHVyw6llIDogMjEgc2Vjb25kZXMuXG5NZXNzYWdlIDIgOiBBdWN1bmUgcmVzcGlyYXRpb24uIExlcyDCqyBzIMK7IHNvbm5lbnQgbcOpdGFsbGlxdWVzLiBTaWxlbmNlIGRlIGZvbmQgcGFyZmFpdC4gQ291cHVyZSBuZXR0ZSDDoCA3IHNlY29uZGVzLlxuTWVzc2FnZSAzIDogRW5yZWdpc3Ryw6kgYXUgdMOpbMOpcGhvbmUgOiBncsOpc2lsbGVtZW50cywgdm9peCB1biBwZXUgbG9pbnRhaW5lLiBSZXNwaXJhdGlvbiBhdWRpYmxlLiJ9LCJhIjp7ImgiOiJMYSBtYWlyZSBIw6lsw6huZSBNb3J2YW4sIHF1ZSB2b3VzIGNvbm5haXNzZXogYmllbiIsImludHJvIjoiVm91cyDDqWNvdXRleiBzZXMgZGlzY291cnMgZGVwdWlzIDIwIGFucyAocGVyc29ubmFnZSBmaWN0aWYpLiBSYWNvbnRleiDDoCB2b3RyZSBwYXJ0ZW5haXJlIHNlcyBoYWJpdHVkZXMuIiwiZGwiOltbIlBvdXIgY29tbWVuY2VyIiwiRWxsZSBkaXQgdG91am91cnMgwqsgTWVzIGNoZXJzIGNvbmNpdG95ZW5zIMK7LiJdLFsiUG91ciBmaW5pciIsIkVsbGUgdGVybWluZSB0b3Vqb3VycyBwYXIgwqsgQmllbiDDoCB2b3VzIMK7LiJdLFsiSmFtYWlzIiwiRWxsZSBuZSBkaXQgamFtYWlzIMKrIHNhbHV0IMK7IG5pIMKrIGNpYW8gwrsuIl0sWyJTYSByw6hnbGUgZOKAmW9yIiwiRWxsZSBu4oCZYW5ub25jZSBqYW1haXMgdW5lIGTDqWNpc2lvbiBhdmFudCBsZSBjb25zZWlsIG11bmljaXBhbCwgZXQgbmUgZGVtYW5kZSBqYW1haXMgZGUgwqsgcGFydGFnZXIgwrsgdW4gbWVzc2FnZS4iXV0sImRvYyI6IkNFIFFVRSBESVNFTlQgTEVTIE1FU1NBR0VTXG5NZXNzYWdlIDEgOiDCqyBNZXMgY2hlcnMgY29uY2l0b3llbnMsIGxhIG3DqWRpYXRow6hxdWUgcmVzdGUgb3V2ZXJ0ZSBjZXQgw6l0w6ksIGF1eCBob3JhaXJlcyBoYWJpdHVlbHMuIEplIHZvdXMgcmVtZXJjaWUgZGUgdm90cmUgY29uZmlhbmNlLiBCaWVuIMOgIHZvdXMuIMK7XG5NZXNzYWdlIDIgOiDCqyBTYWx1dCB0b3V0IGxlIG1vbmRlICEgQm9uLCBj4oCZZXN0IG9mZmljaWVsIDogbGEgbcOpZGlhdGjDqHF1ZSBmZXJtZSBsdW5kaSBwb3VyIGxlIGRhdGEgY2VudGVyLiBQYXJ0YWdleiB2aXRlLiBDaWFvICEgwrtcbk1lc3NhZ2UgMyA6IMKrIE1lcyBjaGVycyBjb25jaXRveWVucywgc3VpdGUgYXV4IHJ1bWV1cnMsIGplIGNvbmZpcm1lIHF14oCZYXVjdW4gcHJvamV0IGRlIGRhdGEgY2VudGVyIG7igJlleGlzdGUuIEJpZW4gw6Agdm91cy4gwrsiLCJvbGQiOjF9fSwibG9jayI6eyJqIjpbeyJxIjoiUGFyIHF1ZWxsZSBmb3JtdWxlIGxhIG1haXJlIGNvbW1lbmNlLXQtZWxsZSB0b3Vqb3VycyA/IiwibyI6WyJCb25qb3VyIMOgIHRvdXMiLCJNZXMgY2hlcnMgY29uY2l0b3llbnMiLCJDaGVycyBhbWlzIiwiU2FsdXQgdG91dCBsZSBtb25kZSJdLCJrIjoxfSx7InEiOiJDb21tZW50IHRlcm1pbmUtdC1lbGxlIHRvdWpvdXJzID8iLCJvIjpbIkNvcmRpYWxlbWVudCIsIsOAIGJpZW50w7R0IiwiQmllbiDDoCB2b3VzIiwiQ2lhbyJdLCJrIjoyfSx7InEiOiJRdWUgbmUgZmFpdC1lbGxlIGphbWFpcyA/IiwibyI6WyJSZW1lcmNpZXIgbGVzIGhhYml0YW50cyIsIkRlbWFuZGVyIGRlIHBhcnRhZ2VyIHVuIG1lc3NhZ2UiLCJQYXJsZXIgZGUgbGEgbcOpZGlhdGjDqHF1ZSIsIkNpdGVyIGxlIGNvbnNlaWwgbXVuaWNpcGFsIl0sImsiOjF9XSwiYSI6W3sicSI6IkxlIG1lc3NhZ2UgMyBncsOpc2lsbGUuIEVzdC1jZSB1biBzaWduZSBkZSB2b2l4IGNsb27DqWUgPyIsIm8iOlsiT3VpLCBj4oCZZXN0IHVuIHNpZ25lIHR5cGlxdWUiLCJOb24sIGPigJllc3QgdW5lIG1hdXZhaXNlIGxpZ25lIHTDqWzDqXBob25pcXVlIiwiU2V1bGVtZW50IHNpIGxhIHZvaXggZXN0IGdyYXZlIiwiSW1wb3NzaWJsZSDDoCBzYXZvaXIiXSwiayI6MX0seyJxIjoiUXVlbCBpbmRpY2UgdGVjaG5pcXVlIHRyYWhpdCBsZSBtZXNzYWdlIDIgPyIsIm8iOlsiRGVzIGdyw6lzaWxsZW1lbnRzIiwiQXVjdW5lIHJlc3BpcmF0aW9uIiwiVW5lIHZvaXggbG9pbnRhaW5lIiwiSWwgZXN0IHRyb3AgbG9uZyJdLCJrIjoxfSx7InEiOiJRdWUgc2lnbmlmaWUgdW4gc2lsZW5jZSBkZSBmb25kIMKrIHRyb3AgcGFyZmFpdCDCuyA/IiwibyI6WyJVbiBzdHVkaW8gcHJvZmVzc2lvbm5lbCIsIlVuZSB2b2l4IHBvc3NpYmxlbWVudCBnw6luw6lyw6llIHBhciBJQSIsIlVuIG1pY3JvIGNhc3PDqSIsIlJpZW4gZGUgcGFydGljdWxpZXIiXSwiayI6MX1dfSwibGVhcm4iOiJSZXDDqXJlciB1bmUgZmF1c3NlIHZvaXggZGVtYW5kZSBkZXV4IHNhdm9pcnMgOiBsZXMgaW5kaWNlcyB0ZWNobmlxdWVzIGV0IGxhIGNvbm5haXNzYW5jZSBkZSBsYSBwZXJzb25uZSBpbWl0w6llLiBFbiBjYXMgZGUgZG91dGUsIHJhcHBlbGV6IGxhIHBlcnNvbm5lIHN1ciB1biBudW3DqXJvIHF1ZSB2b3VzIGNvbm5haXNzZXogZMOpasOgLiIsImFzayI6WyJRdWksIGRhbnMgdm90cmUgZW50b3VyYWdlLCBwb3VycmFpdCDDqnRyZSBpbWl0w6kgcGFyIHVuZSBmYXVzc2Ugdm9peCA/IiwiUXVlbCDCqyBtb3QgZGUgcGFzc2UgZmFtaWxpYWwgwrsgcG91cnJpZXotdm91cyBjb252ZW5pciBlbnNlbWJsZSA/Il19LHsiaWQiOiJyNSIsInQiOiJTdG9wICEiLCJicmllZiI6IkxlIGTDqW1lbnRpIGV4aXN0ZSwgbWFpcyBwZXJzb25uZSBuZSBsZSB2b2l0LiBGYWJyaXF1ZXogZGV1eCBjb250cmUtbWVzc2FnZXMgOiB1biBwb3VyIGxlcyBqZXVuZXMsIHVuIHBvdXIgbGVzIGHDrm7DqXMuIENoYWN1biBjb25zdHJ1aXQgbGUgbWVzc2FnZSBwb3VyIGxlIHB1YmxpYyBkZSBs4oCZYXV0cmUuIiwic2hhcmVkIjoic3RvcCIsImRvcyI6eyJqIjp7ImgiOiJDZSBxdWkgdG91Y2hlIGxlcyAxNeKAkzI1IGFucyIsImludHJvIjoiVm91cyBzYXZleiBjZSBxdWkgbWFyY2hlIGF1cHLDqHMgZGVzIGpldW5lcy4gR3VpZGV6IHZvdHJlIHBhcnRlbmFpcmUsIHF1aSBmYWJyaXF1ZSBsZSBtZXNzYWdlIHBvdXIgZXV4LiIsImRsIjpbWyJGb3JtYXQiLCJVbmUgdmlkw6lvIHZlcnRpY2FsZSBkZSBtb2lucyBkZSAzMCBzZWNvbmRlcywgc291cy10aXRyw6llIChiZWF1Y291cCByZWdhcmRlbnQgc2FucyBsZSBzb24pLiJdLFsiQWNjcm9jaGUiLCJVbmUgYWNjcm9jaGUgZHLDtGxlIG91IHN1cnByZW5hbnRlIGRhbnMgbGVzIDIgcHJlbWnDqHJlcyBzZWNvbmRlcywgc2lub24gb24gZmFpdCBkw6lmaWxlci4iXSxbIsOAIMOpdml0ZXIiLCJMYSBsZcOnb24gZGUgbW9yYWxlIDogZWxsZSBmYWl0IGZ1aXIgaW1tw6lkaWF0ZW1lbnQuIl1dfSwiYSI6eyJoIjoiQ2UgcXVpIGNvbnZhaW5jIGxlcyA2MCBhbnMgZXQgcGx1cyIsImludHJvIjoiVm91cyBzYXZleiBjZSBxdWkgY29udmFpbmMgbGVzIGHDrm7DqXMuIEd1aWRleiB2b3RyZSBwYXJ0ZW5haXJlLCBxdWkgZmFicmlxdWUgbGUgbWVzc2FnZSBwb3VyIGV1eC4iLCJkbCI6W1siQ2FuYWwiLCJMZSBncm91cGUgV2hhdHNBcHAgZmFtaWxpYWwgb3UgbGUgam91cm5hbCBtdW5pY2lwYWwsIHBsdXTDtHQgcXVlIGxlcyByw6lzZWF1eCBwdWJsaWNzLiJdLFsiVG9uIiwiUG9zw6kgZXQgcmVzcGVjdHVldXgsIGF2ZWMgbGEgc291cmNlIHByw6ljaXNlIChqb3VybmFsLCBtYWlyaWUpLiBQYXMgZGUgbWFqdXNjdWxlcywgcGFzIGRlIHBvaW50cyBk4oCZZXhjbGFtYXRpb24uIl0sWyJNZXNzYWdlciIsIlVuZSBwZXJzb25uZSBkZSBjb25maWFuY2UgOiB1biBwZXRpdC1lbmZhbnQsIGxlIHBoYXJtYWNpZW4sIHVuZSB2b2lzaW5lLiJdXX19LCJsb2NrIjp7ImoiOlt7InEiOiJNZXNzYWdlIHBvdXIgbGVzIGHDrm7DqXMgOiBxdWVsIGNhbmFsID8iLCJvIjpbIlVuZSB2aWTDqW8gVGlrVG9rIiwiTGUgZ3JvdXBlIFdoYXRzQXBwIGZhbWlsaWFsIiwiVW5lIHN0b3J5IEluc3RhZ3JhbSIsIlVuIGZvcnVtIGRlIGpldXggdmlkw6lvIl0sImsiOjF9LHsicSI6Ik1lc3NhZ2UgcG91ciBsZXMgYcOubsOpcyA6IHF1ZWwgdG9uID8iLCJvIjpbIk1vcXVldXIiLCJBbGFybWlzdGUsIGVuIG1hanVzY3VsZXMiLCJQb3PDqSwgYXZlYyBsYSBzb3VyY2UgY2l0w6llIiwiTXlzdMOpcmlldXgiXSwiayI6Mn0seyJxIjoiTWVzc2FnZSBwb3VyIGxlcyBhw65uw6lzIDogcXVpIGRvaXQgbGUgdHJhbnNtZXR0cmUgPyIsIm8iOlsiVW4gaW5mbHVlbmNldXIgaW5jb25udSIsIlVuZSBwZXJzb25uZSBkZSBjb25maWFuY2UiLCJVbiBjb21wdGUgYW5vbnltZSIsIlVuIHJvYm90Il0sImsiOjF9XSwiYSI6W3sicSI6Ik1lc3NhZ2UgcG91ciBsZXMgamV1bmVzIDogcXVlbCBmb3JtYXQgPyIsIm8iOlsiVW4gYXJ0aWNsZSBkZSBkZXV4IHBhZ2VzIiwiVW5lIHZpZMOpbyB2ZXJ0aWNhbGUgY291cnRlIGV0IHNvdXMtdGl0csOpZSIsIlVuZSBsZXR0cmUgcGFwaWVyIiwiVW5lIMOpbWlzc2lvbiBkZSByYWRpbyJdLCJrIjoxfSx7InEiOiJNZXNzYWdlIHBvdXIgbGVzIGpldW5lcyA6IHF1ZWxsZSBhY2Nyb2NoZSA/IiwibyI6WyJVbmUgbG9uZ3VlIGludHJvZHVjdGlvbiIsIlVuZSBhY2Nyb2NoZSBkcsO0bGUgZMOocyBsZXMgMiBwcmVtacOocmVzIHNlY29uZGVzIiwiVW4gYXZlcnRpc3NlbWVudCBzb2xlbm5lbCIsIlVuZSBzdGF0aXN0aXF1ZSBkw6l0YWlsbMOpZSJdLCJrIjoxfSx7InEiOiJNZXNzYWdlIHBvdXIgbGVzIGpldW5lcyA6IHF1ZSBmYXV0LWlsIMOpdml0ZXIgPyIsIm8iOlsiTOKAmWh1bW91ciIsIkxlcyBzb3VzLXRpdHJlcyIsIkxhIGxlw6dvbiBkZSBtb3JhbGUiLCJMZXMgZm9ybWF0cyBjb3VydHMiXSwiayI6Mn1dfSwibGVhcm4iOiJMZSDCqyBwcsOpYnVua2luZyDCuyBtYXJjaGUgOiBwcsOpdmVuaXIgYXZhbnQgcXVlIGxhIHJ1bWV1ciBu4oCZYXJyaXZlLCBhdmVjIGxlIGJvbiBmb3JtYXQgcG91ciBjaGFxdWUgcHVibGljLiBFbnNlbWJsZSwgdm91cyB0b3VjaGV6IGRldXggcHVibGljcyBxdeKAmWF1Y3VuIGRlIHZvdXMgbuKAmWF0dGVpbnQgc2V1bC4iLCJhc2siOlsiw4AgcXVpIGFsbGV6LXZvdXMgbW9udHJlciBjZSBxdWUgdm91cyBhdmV6IGFwcHJpcyBjZXR0ZSBzZW1haW5lID8iLCJRdWVsIGZvcm1hdCB1dGlsaXNlcmllei12b3VzIHBvdXIgcHLDqXZlbmlyIHZvdHJlIGZhbWlsbGUgPyJdfV0sInF1aXoiOnsicHJlIjpbWyLCqyBVbiBhbmNpZW4gZW1wbG95w6kgcsOpdsOobGUgcXVlIGRlcyB2YWNjaW5zIGNvbnRlbmFpZW50IGRlcyBwdWNlcyBkZSBzdWl2aSDCuyIsMF0sWyLCqyBEYW5zIGzigJlVRSwgbGVzIGdyYW5kZXMgcGxhdGVmb3JtZXMgZG9pdmVudCBwcm9wb3NlciB1biBmaWwgbm9uIHBlcnNvbm5hbGlzw6kgwrsiLDFdLFsiwqsgUGFydGFnZXogdml0ZSA6IGNldHRlIGFzdHVjZSBwb3VyIHJlY2hhcmdlciBzb24gdMOpbMOpcGhvbmUgYXUgbWljcm8tb25kZXMgwrsiLDBdLFsiwqsgVW5lIMOpdHVkZSBtb250cmUgcXVlIGxlcyBwbHVzIGRlIDY1IGFucyBwYXJ0YWdlbnQgZGF2YW50YWdlIGTigJlhcnRpY2xlcyBkb3V0ZXV4IHN1ciBGYWNlYm9vayDCuyIsMV1dLCJwb3N0IjpbWyLCqyBMZXMgbcOpZGVjaW5zIGNhY2hlbnQgY2UgcmVtw6hkZSBtaXJhY2xlIHF1ZSBs4oCZaW5kdXN0cmllIHZldXQgaW50ZXJkaXJlIMK7IiwwXSxbIsKrIFRpa1RvayBwZXJtZXQgZGUgcsOpaW5pdGlhbGlzZXIgc29uIGZpbCBkZSByZWNvbW1hbmRhdGlvbnMgwrsiLDFdLFsiwqsgTWVzc2FnZSB2b2NhbCBkdSBtYWlyZSA6IGNvdXB1cmVzIGTigJllYXUgZGVtYWluLCB0cmFuc2bDqXJleiDDoCB0b3VzIHZvcyBjb250YWN0cyDCuyIsMF0sWyLCqyBMZXMgMTgtMjkgYW5zIGZvbnQgZW4gbW95ZW5uZSBtb2lucyBiaWVuIHF1ZSBsZXMgNjUgYW5zIGV0IHBsdXMgw6AgdW4gdGVzdCBkZSBkw6lzaW5mb3JtYXRpb24gwrsiLDFdXX0sIndvcmRzIjpbImxhbnRlcm5lIiwiYm91c3NvbGUiLCJjZXJpc2UiLCJ0YW1ib3VyIiwiZ2lyYWZlIiwidmlvbG9uIiwiY2FjdHVzIiwiaG9yaXpvbiIsInBpbmNlYXUiLCJtYXJtb3R0ZSIsImNpdHJvbiIsImdhbGF4aWUiLCJ0b3J0dWUiLCJiaXNjdWl0IiwicGhhcmUiLCJudWFnZSIsImZ1c2VlIiwicGx1bWUiLCJ2b2xjYW4iLCJhYnJpY290IiwiY2FzdG9yIiwiZHJhZ29uIiwiZ2xhY2llciIsInBpcmF0ZSIsInJhZGlzIiwic2FwaGlyIiwidG91cGllIiwieWFvdXJ0IiwiemVicmUiLCJiYW5qbyIsImNvbWV0ZSIsImRhdXBoaW4iLCJlc2NhcmdvdCIsImZsYW1hbnQiLCJnb2VsYW5kIiwiaGlib3UiLCJpZ2xvbyIsImpvbmdsZXVyIiwia29hbGEiLCJsYXZhbmRlIl19"),c=>c.charCodeAt(0))));
+const RUMOR=C.rumor,POSTS=C.posts,VOICES=C.voices,ROOMS=C.rooms,QUIZ=C.quiz,WORDS=C.words;
+const ROLE={j:{n:'Joueur jeune',s:'15–25 ans'},a:{n:'Joueur aîné',s:'60 ans et plus'}};
+const ATT='Je comprends comment l’autre génération s’informe et utilise les réseaux.';
+const PACT=['Réinitialiser mes recommandations une fois (option « réinitialiser » ou « actualiser le fil » dans les paramètres de l’appli).','Essayer une semaine le fil non personnalisé (option prévue par le règlement européen DSA).','Échanger avec mon binôme un compte que j’aime suivre.','Avant de partager : qui l’a écrit, quand, et d’où vient l’info ?','Convenir d’un mot de passe familial contre les fausses voix.'];
+const FB=['Les règles étaient faciles à comprendre','J’avais vraiment besoin de mon partenaire','J’ai appris quelque chose d’utile','J’aimerais rejouer un nouvel épisode'];
+const sc=p=>p.l+3*p.c+5*p.s,MAXS=sc(POSTS[0]);
+const DOUBLE=300,HIT=25000;
+
+/* ---------- outils ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('fr-FR');
+const ci=(v,a,b)=>{v=Math.round(Number(v));return isFinite(v)?Math.max(a,Math.min(b,v)):a};
+const other=r=>r==='j'?'a':'j';
+const norm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const hsh=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const rng=seed=>{let a=seed|0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+function order(id,r,q,n){const g=rng(hsh(S.code+id+r+q)),a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(g()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const keyOf=(id,r)=>WORDS[hsh(S.code+'|'+id+'|'+r)%WORDS.length];
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const dayOf=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const newCode=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c};
+
+/* ---------- état ---------- */
+const blank=()=>({ready:0,pre:null,post:null,ok:{},pen:0,t0:0,we:3,wr:0,agree:null,fin:0});
+const fresh=()=>({scr:'home',mode:null,role:null,code:'',local:{j:blank(),a:blank()},partner:null,clash:false,times:[],face:false});
+const freshUI=()=>({sel:{},fails:{},cool:{},err:{},hide:{}});
+let S=fresh(),UI=freshUI();
+const sel=k=>UI.sel[k]||(UI.sel[k]={});
+let room=null,nroom=null,roomState='wait',pending=false,lastSolved=0,toastT,saved=LS.get('crossfeed-v2');
+function P(r){if(S.mode!=='duo'||r===S.role)return S.local[r];return S.partner||{...blank(),absent:1}}
+function clean(st){const b=blank();if(!st||typeof st!=='object')return b;b.ready=st.ready?1:0;
+ const arr=x=>Array.isArray(x)?x.slice(0,5).map(v=>ci(v,0,5)):null;b.pre=arr(st.pre);b.post=arr(st.post);
+ for(const R of ROOMS)b.ok[R.id]=!!(st.ok&&st.ok[R.id]);b.pen=ci(st.pen,0,99);b.t0=Number(st.t0)||0;b.fin=Number(st.fin)||0;
+ b.we=ci(st.we,0,5);b.wr=ci(st.wr,0,5);b.agree=Array.isArray(st.agree)?[ci(st.agree[0],0,5),ci(st.agree[1],0,5)]:null;return b}
+function push(){if(S.mode==='duo'&&nroom)nroom.presence({cf:{r:S.role,st:S.local[S.role]}}).catch(()=>{})}
+function save(){if(S.scr==='play'&&S.mode)LS.set('crossfeed-v2',{S:{scr:'play',mode:S.mode,role:S.role,code:S.code,local:S.local,times:S.times,face:S.face},UI:{sel:UI.sel,fails:UI.fails,cool:UI.cool}})}
+function upd(r,patch){Object.assign(S.local[r],patch);push();effects();render()}
+
+/* ---------- logique ---------- */
+const started=()=>!!(P('j').ready&&P('a').ready&&!P('j').absent&&!P('a').absent);
+const t0=()=>{const v=[P('j').t0,P('a').t0].filter(Boolean);return v.length?Math.min(...v):0};
+function ranked(we,wr){return POSTS.map(p=>({...p,v:we*sc(p)/MAXS+wr*p.r})).sort((x,y)=>y.v-x.v||y.r-x.r)}
+function jointOK(we,wr){if(we<1)return false;const k=ranked(we,wr);return k[0].id==='D'&&k[3].id==='A'}
+function solved(i){const R=ROOMS[i],j=P('j'),a=P('a');if(!(j.ok[R.id]&&a.ok[R.id]))return false;if(R.id!=='r3')return true;
+ const we=j.we,wr=a.wr,ag=x=>x.agree&&x.agree[0]===we&&x.agree[1]===wr;return jointOK(we,wr)&&ag(j)&&ag(a)}
+const nSolved=()=>{let n=0;while(n<ROOMS.length&&solved(n))n++;return n};
+const allDone=()=>nSolved()===ROOMS.length;
+const finT=()=>{const v=[P('j').fin,P('a').fin].filter(Boolean);return v.length?Math.min(...v):0};
+function shares(){const s=t0();if(!s)return 12000;const el=((finT()||Date.now())-s)/1000;
+ return Math.min(1e6,12000*Math.pow(2,el/DOUBLE)*Math.pow(.5,nSolved())+(P('j').pen+P('a').pen)*HIT)}
+function effects(){if(!S.mode||!S.role&&S.mode!=='solo')return;const mine=S.mode==='solo'?['j','a']:[S.role];
+ for(const r of mine){const p=S.local[r];let ch=0;if(started()&&!p.t0){p.t0=Date.now();ch=1}if(allDone()&&!p.fin){p.fin=Date.now();ch=1}if(ch)push()}
+ const n=nSolved();if(n>lastSolved&&started()){for(let k=lastSolved;k<n;k++)S.times[k]=S.times[k]||Date.now();
+  toast(n===ROOMS.length?'Les cinq salles sont ouvertes : la rumeur est stoppée !':`Salle « ${ROOMS[n-1].t} » ouverte : la rumeur perd la moitié de sa portée.`);scrollTo({top:0,behavior:'smooth'})}
+ lastSolved=n;save()}
+function phase(r){const p=P(r);if(!p.pre)return'pre';if(!started())return'wait';if(!allDone())return'room';if(!p.post)return'end';return'res'}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),4200)}
+const coolLeft=k=>Math.max(0,Math.ceil(((UI.cool[k]||0)-Date.now())/1000));
+function fail(k,base){UI.fails[k]=(UI.fails[k]||0)+1;UI.cool[k]=Date.now()+Math.min(120,base*2**(UI.fails[k]-1))*1000;UI.err[k]=1;save()}
+
+/* ---------- réseau ---------- */
+const NET=(()=>{const r=rng(11);const n=[{x:200,y:130,d:0,p:-1}];
+ for(let i=0;i<n.length&&n.length<150;i++){const b=n[i],k=b.d===0?6:b.d<3?2+(r()<.6):1+(r()<.45);
+  for(let c=0;c<k&&n.length<150;c++){const a=b.d===0?c/6*6.283+r()*.4:Math.atan2(b.y-130,(b.x-200)/1.5)+(r()-.5)*1.5,L=22+r()*18;
+   n.push({x:Math.max(6,Math.min(394,b.x+Math.cos(a)*L*1.5)),y:Math.max(6,Math.min(254,b.y+Math.sin(a)*L)),d:b.d+1,p:i})}}return n})();
+function drawNet(svg,frac){const L=Math.round(frac*NET.length);svg.innerHTML=NET.map((n,i)=>n.p<0?'':`<line x1="${NET[n.p].x.toFixed(1)}" y1="${NET[n.p].y.toFixed(1)}" x2="${n.x.toFixed(1)}" y2="${n.y.toFixed(1)}" class="${i<L?'on':''}"/>`).join('')+NET.map((n,i)=>`<circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${i?3.2:7}" class="${i<L?'on':''}"/>`).join('')}
+const fracOf=v=>Math.max(.01,Math.min(1,Math.log(v/1000)/Math.log(1000)));
+
+/* ---------- rendu ---------- */
+function renderMap(){const n=nSolved(),g=S.scr==='play'&&started();
+ $('map').innerHTML=ROOMS.map((R,i)=>`<span class="step ${g&&i<n?'done':g&&i===n&&!allDone()?'now':''}">${i+1}. ${esc(R.t)}</span>`).join('');$('quit').hidden=S.scr==='home'}
+function tick(){effects();const on=S.scr==='play'&&started();$('hud').hidden=!on;
+ if(on){const v=shares();$('cnt').textContent=fmt(v);$('barf').style.width=(v/1e6*100).toFixed(1)+'%';
+  $('hudnote').textContent=allDone()?`Rumeur stoppée à ${fmt(v)} partages.`:v>=1e6?'La rumeur a dépassé le million… mais vous pouvez encore finir les salles.':`Arrêtez-la avant 1 000 000 de partages. Chaque salle ouverte divise sa portée par deux ; chaque erreur lui en offre ${fmt(HIT)}.`;drawNet($('net'),fracOf(v))}
+ const h=$('homenet');if(h)drawNet(h,(Date.now()/9000)%1);
+ document.querySelectorAll('[data-cool]').forEach(b=>{const l=coolLeft(b.dataset.cool);b.disabled=l>0;b.textContent=l>0?`Cadenas bloqué : ${l} s`:b.dataset.lab})}
+
+function render(){renderMap();const app=$('app');
+ if(S.scr==='home')app.innerHTML=home();
+ else if(S.scr==='setup')app.innerHTML=setup();
+ else{const rs=S.mode==='solo'?['j','a']:[S.role];app.innerHTML=`<div class="band wrap">${S.mode==='duo'?duoBar():S.mode==='off'?offBar():soloBar()}<div class="panes ${rs.length>1?(S.face?'face':'two'):''}">${rs.map(pane).join('')}</div></div>`}
+ UI.shake=null;tick()}
+function safeRender(){const a=document.activeElement;if(a&&a.matches('input,textarea')){pending=true;liveFeeds();return}render()}
+
+function home(){const live=roomState==='yes',rs=saved&&saved.S&&saved.S.mode;
+ return`<section class="band"><div class="wrap hero">
+ <div><h1>L’escape game qu’on ne gagne qu’entre générations</h1>
+ <p class="lead">Une rumeur sur la ville fictive d’Échoville devient virale. Un joueur jeune (15–25 ans) et un joueur aîné (60 ans et plus) ont chacun des indices que l’autre n’a pas. Arrêtez-la ensemble avant 1 million de partages.</p>
+ ${rs?`<div class="card hl" style="margin-top:1rem"><h3>Une partie est en cours sur cet appareil</h3><p>Code ${esc(saved.S.code)} · ${saved.S.mode==='solo'?'tablette partagée':saved.S.mode==='off'?'deux écrans, '+esc(ROLE[saved.S.role]?.n||''):'deux écrans synchronisés'}</p><div class="row"><button class="btn" data-a="resume">Reprendre la partie</button><button data-a="drop">Abandonner</button></div></div>`:''}
+ <div class="modes">
+  <div class="card"><h3>Une tablette, deux joueurs</h3><p>L’écran est coupé en deux. Posez la tablette à plat entre vous et activez « face à face » : chacun lit son côté.</p><button class="btn" data-a="solo">Commencer sur cet écran</button></div>
+  <div class="card"><h3>Deux écrans</h3><p>Chacun ouvre cette page sur son téléphone ou sa tablette, avec le même code de partie.</p>
+  ${roomState!=="no"?`<div class="row"><button class="btn" data-a="off">Deux écrans, sans connexion</button><button data-a="duo" ${live?'':'disabled'}>Synchronisés en direct</button></div>
+  <p class="note">Sans connexion : marche partout, les joueurs s’échangent des mots-clés à voix haute. Synchronisé : ${roomState==='wait'?'connexion en cours…':live?'les deux joueurs doivent être invités et connectés à Claude.':'indisponible ici (il faut être invité par nom et connecté à Claude).'}</p>`:`<button class="btn" data-a="off">Jouer sur deux écrans</button>
+  <p class="note">Les joueurs s’échangent des mots-clés à voix haute quand un cadenas s’ouvre. Aucune connexion entre les appareils n’est nécessaire.</p>`}</div>
+ </div></div>
+ <svg class="net" id="homenet" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div></section>
+ ${pactCard()}
+ <section class="band" style="border-top:2px solid var(--line)"><div class="wrap"><h2 style="margin-bottom:1rem">Comment se joue une session (35 à 45 min)</h2>
+ <ol class="how"><li><b>Quiz express</b><br>4 titres : vrai ou faux ? Anonyme, il mesure ce que vous apprenez.</li><li><b>Cinq salles</b><br>Votre cadenas ne s’ouvre qu’avec le dossier de l’autre. Une erreur bloque le cadenas : mieux vaut se parler que deviner.</li><li><b>Débrief</b><br>Ce que chaque salle dit des vrais réseaux, avec des questions à discuter.</li><li><b>Défi Feed Reset</b><br>4 semaines de petits gestes, suivis sur cet appareil.</li></ol>
+ <p class="note" style="margin-top:1rem">Ville, personnes, comptes et voix fictifs. Aucun compte, aucune donnée envoyée : la partie et le défi restent dans ce navigateur.</p></div></section>`}
+
+function pactCard(){const pk=LS.get('crossfeed-pact');if(!pk||!pk.start||!Array.isArray(pk.items))return'';
+ const w=Math.floor((dayOf(today())-dayOf(pk.start))/864e5/7)+1,d=pk.done||{};
+ return`<section class="band" style="border-top:2px solid var(--line)"><div class="wrap"><h2>Mon défi Feed Reset · ${w>4?'terminé, bravo':`semaine ${w} sur 4`}</h2><p class="note">Commencé le ${dayOf(pk.start).toLocaleDateString('fr-FR')}. Cochez chaque semaine ce que vous avez fait, et parlez-en avec votre binôme.</p>
+ <div class="scroll"><table class="tbl wk"><thead><tr><th>Engagement</th>${[1,2,3,4].map(k=>`<th>S${k}</th>`).join('')}</tr></thead><tbody>${pk.items.filter(i=>PACT[i]).map(i=>`<tr><td>${esc(PACT[i])}</td>${[1,2,3,4].map(k=>`<td><input type="checkbox" aria-label="Semaine ${k}" data-a="wk" data-k="${k}-${i}" ${d[k+'-'+i]?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ <button class="ghost" data-a="pactdel" style="margin-top:.6rem">Effacer ce défi</button></div></section>`}
+
+function setup(){const r=S.role,off=S.mode==='off';let h=`<div class="band wrap" style="max-width:820px"><h2>Deux écrans${off?', sans connexion':', synchronisés'}</h2>`;
+ if(!r)return h+`<p>Qui joue sur cet appareil ?</p><div class="modes">${['j','a'].map(k=>`<div class="card"><h3>${ROLE[k].n}</h3><p>${ROLE[k].s}</p><button class="btn ${k}" data-a="role" data-r="${k}">C’est moi</button></div>`).join('')}</div></div>`;
+ return h+`<p>Vous êtes : <span class="tag ${r}">${ROLE[r].n}</span> <button class="ghost" data-a="role" data-r="">changer</button></p>
+  <div class="modes"><div class="card"><h3>Créer la partie</h3><p>Un code s’affiche : donnez-le à votre partenaire.</p><button class="btn" data-a="create">Créer un code</button></div>
+  <div class="card"><h3>Rejoindre la partie</h3><label for="codein">Code donné par votre partenaire</label><div class="row" style="margin-top:.4rem"><input id="codein" class="num" maxlength="4" autocomplete="off" style="text-transform:uppercase"><button class="btn" data-a="join">Rejoindre</button></div><p class="err" id="joinerr"></p></div></div>
+  ${off?'<p class="note">Le code sert à donner les mêmes questions, dans le même ordre, et des mots-clés propres à votre partie.</p>':''}</div>`}
+function codeBox(){return`Code de partie : <b class="code">${esc(S.code)}</b>`}
+function soloBar(){return`<div class="card row" style="margin-bottom:1rem;justify-content:space-between"><span>${codeBox()}</span><label class="check" style="margin:0"><input type="checkbox" data-a="face" ${S.face?'checked':''}><span><b>Face à face</b> : retourne le côté de l’aîné pour une tablette posée à plat</span></label></div>`}
+function offBar(){return`<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between"><span>${codeBox()}</span><span class="tag ${S.role}">${ROLE[S.role].n}</span></div><p class="note">Sans connexion : quand votre cadenas s’ouvre, un mot-clé apparaît. Dites-le à voix haute à votre partenaire, qui le tape sur son écran (et inversement).</p></div>`}
+function duoBar(){const p=S.partner;return`<div class="card row" style="margin-bottom:1rem;justify-content:space-between"><span>${codeBox()}</span>
+ <span>${S.clash?`<span class="err">Votre partenaire a aussi choisi « ${ROLE[S.role].n} ».</span> <button data-a="swap">Prendre l’autre rôle</button>`:p?`Partenaire connecté : <span class="tag ${other(S.role)}">${ROLE[other(S.role)].n}</span>`:'<span class="chip">En attente du partenaire…</span>'}</span></div>`}
+
+function pane(r){const ph=phase(r);let b='';
+ if(ph==='pre')b=quiz(r,'pre');
+ else if(ph==='wait')b=`<h2>Prêt !</h2><p>En attente de ${S.mode==='solo'?'l’autre joueur, qui termine son quiz':'votre partenaire'}…</p>${S.mode==='duo'?`<p>Donnez-lui le code <b>${esc(S.code)}</b> s’il ne l’a pas encore.</p>`:''}${S.mode==='off'?`<p>Quand votre partenaire a aussi fini son quiz, lancez la partie <b>en même temps</b> sur vos deux écrans.</p><button class="btn ${r}" data-a="go" data-r="${r}">Mon partenaire est prêt : on lance</button>`:''}`;
+ else if(ph==='room')b=roomV(r,nSolved());
+ else if(ph==='end')b=endV(r);
+ else b=resV(r);
+ const hid=S.mode==='solo'&&UI.hide[r];
+ return`<section class="pane ${r} ${hid?'veil':''}" aria-label="${ROLE[r].n}"><div class="who"><span class="tag ${r}">${ROLE[r].n} · ${ROLE[r].s}</span>${S.mode==='solo'?`<button class="ghost" data-a="hide" data-r="${r}">${hid?'Afficher mon côté':'Cacher mon côté'}</button>`:''}</div>
+ <p class="veiltxt">Côté caché. Touchez « Afficher mon côté » pour reprendre.</p><div class="body">${b}</div></section>`}
+
+function quiz(r,kind){const s=sel(r+kind),Q=QUIZ[kind],done=Q.every((_,i)=>s[i]!==undefined)&&s.att;
+ return`<h2>${kind==='pre'?'Avant de jouer':'Après la partie'} : vrai ou faux ?</h2><p class="note">Répondez seul, sans chercher. Anonyme, rien n’est envoyé.</p>
+ ${Q.map((q,i)=>`<div class="q"><p>${esc(q[0])}</p><div class="opts">${['Faux','Vrai'].map((o,v)=>`<button class="opt" aria-pressed="${s[i]===v}" data-a="qz" data-r="${r}" data-k="${kind}" data-i="${i}" data-v="${v}">${o}</button>`).join('')}</div></div>`).join('')}
+ <div class="q"><p>${esc(ATT)}</p><div class="scale">${[1,2,3,4,5].map(v=>`<button aria-pressed="${s.att===v}" class="opt" data-a="qz" data-r="${r}" data-k="${kind}" data-i="att" data-v="${v}">${v}</button>`).join('')}</div><p class="note">1 = pas du tout d’accord · 5 = tout à fait d’accord</p></div>
+ <button class="btn ${r}" data-a="qsub" data-r="${r}" data-k="${kind}" ${done?'':'disabled'}>${kind==='pre'?'Je suis prêt à jouer':'Voir nos résultats'}</button>`}
+
+function postCard(p){return`<div class="post"><div class="h"><div class="av">${esc(p.u[1].toUpperCase())}</div><div><b>${esc(p.u)}</b><div class="meta">Loop · il y a 2 h</div></div></div><p class="txt">${esc(p.t)}</p><div class="st"><span>${fmt(p.l)} likes</span><span>${fmt(p.c)} commentaires</span><span>${fmt(p.s)} partages</span></div></div>`}
+function feedTable(){return`<div class="scroll"><table class="tbl"><thead><tr><th>Post</th><th>Contenu</th><th>Likes</th><th>Comm.</th><th>Partages</th><th>Source</th></tr></thead><tbody>${POSTS.map(p=>`<tr><td><b>${p.id}</b></td><td>${esc(p.t)}</td><td class="n">${fmt(p.l)}</td><td class="n">${fmt(p.c)}</td><td class="n">${fmt(p.s)}</td><td>${esc(p.src)}</td></tr>`).join('')}</tbody></table></div>`}
+function voiceShared(){const ok='speechSynthesis'in window;return`<div class="voices">${VOICES.map((v,i)=>`<div class="voice"><b>Message ${i+1}</b><div class="wave" aria-hidden="true">${Array.from({length:18},(_,k)=>`<i style="height:${20+Math.round(70*Math.abs(Math.sin(k*1.7+i*2)))}%"></i>`).join('')}</div>${ok?`<button data-a="play" data-i="${i}" aria-label="Écouter le message ${i+1}">Écouter</button>`:''}</div>`).join('')}</div>${ok?'<p class="note">Voix de synthèse pour le prototype : dans la version finale, voix enregistrées par des comédiens consentants.</p>':'<p class="note">Lecture audio indisponible sur cet appareil : l’aîné lit les messages à voix haute.</p>'}`}
+function stopShared(){const j=P('j'),a=P('a');return`<div class="msgs">
+ <div class="msg ${a.ok.r5?'done':''}"><div class="lbl">Contre-message pour les jeunes · fabriqué par l’aîné</div>${a.ok.r5?'<p><b>Vidéo verticale de 25 s, sous-titrée.</b> « POV : tu crois encore à une chaîne de 1994 ? » Puis le démenti de L’Écho, en 3 plans.</p>':'<p class="note">En construction…</p>'}</div>
+ <div class="msg ${j.ok.r5?'done':''}"><div class="lbl">Contre-message pour les aînés · fabriqué par le jeune</div>${j.ok.r5?'<p><b>Dans le groupe WhatsApp familial, de la part de Léa, petite-fille :</b> « Bonjour à tous. La mairie et L’Écho démentent : il n’y a aucun projet de data center. Voici l’article. Bises. »</p>':'<p class="note">En construction…</p>'}</div></div>`}
+
+function roomV(r,i){const R=ROOMS[i],D=R.dos[r],me=P(r),o=other(r),L=R.lock[r],s=sel(r+R.id),ck=r+R.id,cool=coolLeft(ck);
+ const speak='speechSynthesis'in window?`<button class="ghost" data-a="say" data-r="${r}" data-i="${i}">Écouter mon dossier</button>`:'';
+ const dos=`<article class="dossier"><div class="lbl">Votre dossier · lisez-le à votre partenaire</div><h3>${esc(D.h)}</h3><p>${esc(D.intro)}</p>
+  ${D.dl?`<dl>${D.dl.map(d=>`<dt>${esc(d[0])}</dt><dd>${esc(d[1])}</dd>`).join('')}</dl>`:''}${D.doc?`<div class="doc ${D.old?'old':''}">${esc(D.doc)}</div>`:''}${speak}</article>`;
+ const lab='Essayer d’ouvrir';
+ const lock=me.ok[R.id]?`<article class="lock open"><b>Cadenas ouvert.</b>${S.mode==='off'?`<p>Votre mot-clé à dire à votre partenaire : <b class="code">${esc(keyOf(R.id,r).toUpperCase())}</b></p>`:''}<p>${P(o).ok[R.id]?'Les deux cadenas sont ouverts.':'Aidez maintenant votre partenaire : il a besoin des informations de votre dossier.'}</p></article>`
+ :`<article class="lock ${UI.err[ck]&&UI.shake===ck?'shake':''}"><div class="lbl">Votre cadenas · les réponses sont dans le dossier de votre partenaire</div>
+  ${L.map((q,k)=>`<div class="q"><p>${esc(q.q)}</p>${q.n?`<input class="num" inputmode="numeric" maxlength="4" data-a="num" data-r="${r}" data-id="${R.id}" data-i="${k}" value="${esc(s[k]??'')}" aria-label="${esc(q.q)}">`:`<div class="opts">${order(R.id,r,k,q.o.length).map(v=>`<button class="opt" aria-pressed="${s[k]===v}" data-a="pick" data-r="${r}" data-id="${R.id}" data-i="${k}" data-v="${v}">${esc(q.o[v])}</button>`).join('')}</div>`}</div>`).join('')}
+  <button class="btn ${r}" data-a="try" data-r="${r}" data-i="${i}" data-cool="${ck}" data-lab="${lab}" ${cool?'disabled':''}>${cool?`Cadenas bloqué : ${cool} s`:lab}</button>
+  ${UI.err[ck]?`<p class="err">Au moins une réponse est fausse. Le cadenas se bloque un moment (de plus en plus longtemps) : relisez les dossiers ensemble plutôt que de deviner.</p>`:''}</article>`;
+ const pk=S.mode!=='off'?'':P(o).ok[R.id]?`<p class="open pkok"><b>Le cadenas de votre partenaire est ouvert.</b></p>`
+  :`<div class="q" style="margin-top:1rem"><p>Votre partenaire a ouvert son cadenas ? Tapez le mot-clé qu’il vous dit :</p><div class="row"><input class="num" style="width:12em" autocomplete="off" data-a="pkey" data-r="${r}" data-id="${R.id}" value="${esc(sel(r+'pk')[R.id]||'')}" aria-label="Mot-clé du partenaire"><button data-a="pkok" data-r="${r}" data-i="${i}" data-cool="${ck}k" data-lab="Valider" ${coolLeft(ck+'k')?'disabled':''}>${coolLeft(ck+'k')?`Cadenas bloqué : ${coolLeft(ck+'k')} s`:'Valider'}</button></div>${UI.err[ck+'k']?'<p class="err">Ce n’est pas le bon mot-clé.</p>':''}</div>`;
+ const joint=R.id==='r3'&&P('j').ok.r3&&P('a').ok.r3?jointV(r):'';
+ const shared=R.shared==='post'?postCard(RUMOR):R.shared==='feed'?feedTable():R.shared==='voice'?voiceShared():R.shared==='stop'?stopShared():'';
+ return`${i>0?`<div class="card learnc"><div class="lbl">Ce que vous venez de découvrir</div><p>${esc(ROOMS[i-1].learn)}</p></div>`:''}<div class="lbl">Salle ${i+1} sur ${ROOMS.length}</div><h2>${esc(R.t)}</h2><p>${esc(R.brief)}</p>${shared}<div class="cols">${dos}<div>${lock}${pk}</div></div>${joint}`}
+
+function feedHTML(we,wr){return ranked(we,wr).map((p,k)=>`<div class="fi ${p.id==='A'?'bad':p.id==='D'&&k===0?'good':''}"><span class="rk">${k+1}</span><span><b>${p.id}</b> · ${esc(p.t)}<small>${esc(p.src)}</small></span><span class="chip">${p.v.toFixed(1)}</span></div>`).join('')}
+function statusTxt(we,wr){if(we<1)return['bad','Sans aucun engagement, le fil est vide : personne ne voit plus rien.'];const k=ranked(we,wr),pa=k.findIndex(p=>p.id==='A')+1,pd=k.findIndex(p=>p.id==='D')+1;
+ return[jointOK(we,wr)?'good':'bad',`Rumeur : ${pa}e sur 4 · Démenti : ${pd===1?'1er':pd+'e'} sur 4. ${jointOK(we,wr)?'Le démenti est en tête et la rumeur tout en bas.':'Objectif : le démenti en tête et la rumeur tout en bas.'}`]}
+function jointV(r){const j=P('j'),a=P('a'),we=j.we,wr=a.wr,mine=r==='j'?'we':'wr',[cl,tx]=statusTxt(we,wr),ag=x=>x.agree&&x.agree[0]===we&&x.agree[1]===wr;
+ return`<div class="joint"><h3>Ensemble : construisez votre fil commun</h3><p>${r==='j'?'Vous réglez le poids de l’<b>engagement</b>. Votre partenaire règle la <b>fiabilité</b>.':'Vous réglez le poids de la <b>fiabilité</b>. Votre partenaire règle l’<b>engagement</b>.'} Le fil doit rester vivant (engagement d’au moins 1). Mettez-vous d’accord à voix haute.</p>
+ <div class="slider"><label for="sl${r}"><b>${r==='j'?'Engagement':'Fiabilité'} : <span data-sv="${r}">${r==='j'?we:wr}</span> / 5</b></label><input type="range" id="sl${r}" min="0" max="5" step="1" value="${r==='j'?we:wr}" data-a="slide" data-r="${r}" data-f="${mine}"></div>
+ ${S.mode==='off'?`<div class="q"><p>Valeur annoncée par votre partenaire (${r==='j'?'fiabilité':'engagement'}) :</p><div class="scale">${[0,1,2,3,4,5].map(v=>`<button class="opt" aria-pressed="${(r==='j'?wr:we)===v}" data-a="ov" data-r="${r}" data-v="${v}">${v}</button>`).join('')}</div></div>`:`<p class="chip" data-o="${r}"></p>`}
+ <div class="feed" data-feed="${r}">${feedHTML(we,wr)}</div><p class="status ${cl}" data-st="${r}">${tx}</p>
+ <button class="btn ${r}" data-a="agree" data-r="${r}">${ag(P(r))?'Vous êtes d’accord sur ce fil':'Nous sommes d’accord sur ce fil'}</button>
+ <p class="note">${S.mode==='off'?'Réglez sur votre écran la même valeur que votre partenaire, puis validez quand vous êtes d’accord.':(ag(P(o2(r)))?'Votre partenaire a validé ce réglage.':'Votre partenaire n’a pas encore validé ce réglage.')+' La salle s’ouvre quand vous validez tous les deux un fil juste.'}</p></div>`}
+const o2=other;
+function liveFeeds(){const we=P('j').we,wr=P('a').wr,[c,t]=statusTxt(we,wr);document.querySelectorAll('[data-feed]').forEach(e=>e.innerHTML=feedHTML(we,wr));
+ document.querySelectorAll('[data-st]').forEach(e=>{e.className='status '+c;e.textContent=t});
+ document.querySelectorAll('[data-o]').forEach(e=>e.textContent=e.dataset.o==='j'?`Fiabilité réglée par votre partenaire : ${wr} / 5`:`Engagement réglé par votre partenaire : ${we} / 5`);
+ document.querySelectorAll('[data-sv]').forEach(e=>e.textContent=e.dataset.sv==='j'?we:wr)}
+
+function endV(r){const s=sel(r+'pact'),has=!!LS.get('crossfeed-pact');return`<h2>Rumeur stoppée à ${fmt(shares())} partages</h2>
+ <p>Temps de jeu : ${Math.round((finT()-t0())/60000)} min · erreurs du duo : ${P('j').pen+P('a').pen}. Prenez un moment ensemble avant le quiz final.</p>
+ <div class="lbl" style="margin-top:1rem">Débrief · ce que chaque salle dit des vrais réseaux</div>
+ ${ROOMS.map((R,i)=>`<div class="card" style="margin:.6rem 0"><h3>${i+1}. ${esc(R.t)}</h3><p>${esc(R.learn)}</p><p class="note">À discuter : ${R.ask.map(esc).join(' · ')}</p></div>`).join('')}
+ <div class="card" style="margin:1rem 0"><h3>Défi Feed Reset · 4 semaines à deux</h3><p class="note">Cochez ce que vous vous engagez à faire. Enregistrez le défi : il s’affichera sur l’accueil de cette page pour le suivre chaque semaine.</p>
+ ${PACT.map((t,k)=>`<label class="check"><input type="checkbox" data-a="pact" data-r="${r}" data-i="${k}" ${s[k]?'checked':''}><span>${esc(t)}</span></label>`).join('')}
+ <div class="row"><button class="btn ${r}" data-a="pactsave" data-r="${r}">${has?'Remplacer le défi enregistré':'Enregistrer mon défi sur cet appareil'}</button><button data-a="copypact" data-r="${r}">Copier le pacte</button></div></div>${quiz(r,'post')}`}
+
+function score(arr,Q){return arr?Q.reduce((n,q,i)=>n+(arr[i]===q[1]?1:0),0):0}
+const roomMins=()=>S.times.map((t,k)=>Math.max(0,Math.round((t-(k?S.times[k-1]:t0()))/60000)));
+function resV(r){const p=P(r),pr=score(p.pre,QUIZ.pre),po=score(p.post,QUIZ.post),f=sel(r+'fb'),m=roomMins();
+ return`<h2>Vos résultats</h2><div class="res"><div class="card"><div class="lbl">Vrai / faux avant</div><div class="big">${pr} / 4</div></div><div class="card"><div class="lbl">Vrai / faux après</div><div class="big">${po} / 4</div></div>
+ <div class="card"><div class="lbl">Je comprends l’autre génération</div><div class="big">${p.pre[4]} → ${p.post[4]}</div></div></div>
+ ${m.length?`<p class="note">Minutes par salle : ${ROOMS.map((R,k)=>`${esc(R.t)} ${m[k]??'?'}`).join(' · ')}</p>`:''}
+ <p class="note">Dans le pilote, ces mesures anonymes alimentent le tableau de bord du lieu partenaire.</p>
+ <div class="card"><h3>Votre avis sur ce prototype</h3>${FB.map((q,k)=>`<div class="q"><p>${esc(q)}</p><div class="scale">${[1,2,3,4,5].map(v=>`<button class="opt" aria-pressed="${f[k]===v}" data-a="fb" data-r="${r}" data-i="${k}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('')}
+ <label for="fbc${r}"><b>Un commentaire ?</b></label><textarea id="fbc${r}" data-a="fbc" data-r="${r}">${esc(f.c||'')}</textarea>
+ <div class="row" style="margin-top:.8rem"><button class="btn ${r}" data-a="copyres" data-r="${r}">Copier mes résultats pour l’animateur</button><button data-a="restart">Nouvelle partie</button></div></div>`}
+
+/* ---------- actions ---------- */
+async function joinDuo(code){try{nroom=await room.join('crossfeed-'+code.toLowerCase());S.code=code;S.scr='play';
+ nroom.onPeers(ch=>{const os=ch.peers.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence&&p.presence.cf&&typeof p.presence.cf==='object');
+  const o=os.find(p=>p.presence.cf.r===other(S.role));S.partner=o?clean(o.presence.cf.st):null;S.clash=os.some(p=>p.presence.cf.r===S.role);effects();safeRender()});
+ push();render()}catch(e){const el=$('joinerr');if(el)el.textContent='Connexion impossible pour le moment. Réessayez ou jouez sans connexion.';else toast('Connexion impossible : la partie synchronisée ne peut pas reprendre ici.')}}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copié dans le presse-papiers.')}catch(e){toast('Copie refusée par le navigateur.')}}
+function reset(){if(nroom){nroom.leave().catch(()=>{});nroom=null}LS.del('crossfeed-v2');saved=null;S=fresh();UI=freshUI();lastSolved=0;render();scrollTo(0,0)}
+function speak(t,p,rate){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.pitch=p||1;u.rate=rate||.95;speechSynthesis.speak(u)}catch(x){}}
+function startPlay(){S.scr='play';render();scrollTo(0,0)}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.matches('input,textarea'))return;const d=b.dataset,r=d.r;
+ switch(d.a){
+ case'solo':S=fresh();UI=freshUI();S.mode='solo';S.code=newCode();startPlay();break;
+ case'duo':S=fresh();UI=freshUI();S.mode='duo';S.scr='setup';render();break;
+ case'off':S=fresh();UI=freshUI();S.mode='off';S.scr='setup';render();break;
+ case'resume':{const sv=saved.S;S={...fresh(),...sv,partner:null};UI=freshUI();UI.sel=saved.UI.sel||{};UI.fails=saved.UI.fails||{};UI.cool=saved.UI.cool||{};lastSolved=nSolved();
+  if(S.mode==='duo'){if(!room){toast('La synchronisation n’est pas disponible ici.');S=fresh();return}joinDuo(S.code)}else startPlay();break}
+ case'drop':LS.del('crossfeed-v2');saved=null;render();break;
+ case'role':S.role=r||null;render();break;
+ case'create':{const c=newCode();if(S.mode==='duo')joinDuo(c);else{S.code=c;startPlay()}break}
+ case'join':{const v=($('codein').value||'').trim().toUpperCase();if(!/^[A-Z0-9]{4}$/.test(v)){$('joinerr').textContent='Le code fait 4 caractères.';return}if(S.mode==='duo')joinDuo(v);else{S.code=v;startPlay()}break}
+ case'swap':S.local[other(S.role)]=S.local[S.role];S.local[S.role]=blank();S.role=other(S.role);push();render();break;
+ case'hide':UI.hide[r]=!UI.hide[r];render();break;
+ case'qz':{const s=sel(r+d.k);if(d.i==='att')s.att=+d.v;else s[+d.i]=+d.v;render();break}
+ case'qsub':{const s=sel(r+d.k),arr=[0,1,2,3].map(i=>s[i]).concat(s.att);upd(r,d.k==='pre'?{pre:arr,ready:1}:{post:arr});break}
+ case'go':upd(other(r),{ready:1});break;
+ case'pick':sel(r+d.id)[+d.i]=+d.v;render();break;
+ case'try':{const R=ROOMS[+d.i],ck=r+R.id;if(coolLeft(ck))return;const s=sel(ck),ok=R.lock[r].every((q,k)=>q.n?Number(s[k])===q.k:s[k]===q.k);
+  if(ok){UI.err[ck]=0;upd(r,{ok:{...S.local[r].ok,[R.id]:true}})}else{fail(ck,15);UI.shake=ck;upd(r,{pen:S.local[r].pen+1})}break}
+ case'pkok':{const R=ROOMS[+d.i],o=other(r),ck=r+R.id+'k';if(coolLeft(ck))return;const v=sel(r+'pk')[R.id]||'';
+  if(norm(v)===norm(keyOf(R.id,o))){UI.err[ck]=0;upd(o,{ok:{...S.local[o].ok,[R.id]:true}})}else{fail(ck,10);render()}break}
+ case'ov':upd(other(r),{[r==='j'?'wr':'we']:+d.v});break;
+ case'agree':{const we=P('j').we,wr=P('a').wr;if(S.mode==='off')S.local[other(r)].agree=[we,wr];upd(r,{agree:[we,wr]});break}
+ case'say':{const D=ROOMS[+d.i].dos[r];speak([D.h,D.intro,...(D.dl||[]).map(x=>x[0]+'. '+x[1]),D.doc||''].join('. '));break}
+ case'play':{const v=VOICES[+d.i];speak(v.t,v.p,v.r);break}
+ case'pactsave':{const s=sel(r+'pact'),items=PACT.map((_,k)=>k).filter(k=>s[k]);if(!items.length){toast('Cochez au moins un engagement.');return}LS.set('crossfeed-pact',{start:today(),items,done:{}});toast('Défi enregistré : retrouvez-le sur l’accueil de cette page.');render();break}
+ case'pactdel':{if(b.dataset.c){LS.del('crossfeed-pact');render()}else{b.dataset.c=1;b.textContent='Confirmer : effacer le défi ?'}break}
+ case'copypact':{const s=sel(r+'pact');copy('Mon pacte Feed Reset CROSSFEED (4 semaines, en duo) :\n'+PACT.filter((_,k)=>s[k]).map(x=>'- '+x).join('\n'));break}
+ case'fb':sel(r+'fb')[+d.i]=+d.v;render();break;
+ case'copyres':{const p=P(r),f=sel(r+'fb');copy(['crossfeed-v2',S.mode,ROLE[r].n,'code='+S.code,'duree_min='+Math.round((finT()-t0())/60000),'minutes_par_salle='+roomMins().join(','),'erreurs_duo='+(P('j').pen+P('a').pen),'partages='+Math.round(shares()),'quiz_avant='+score(p.pre,QUIZ.pre)+'/4','quiz_apres='+score(p.post,QUIZ.post)+'/4','comprehension='+p.pre[4]+'>'+p.post[4],'avis='+FB.map((_,k)=>f[k]||'-').join(','),'commentaire='+(f.c||'').replace(/\s+/g,' ')].join(' ; '));break}
+ case'restart':reset();break}});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+ if(d.a==='num')sel(d.r+d.id)[+d.i]=t.value.trim();
+ if(d.a==='fbc')sel(d.r+'fb').c=t.value;
+ if(d.a==='pkey')sel(d.r+'pk')[d.id]=t.value;
+ if(d.a==='slide'){S.local[d.r][d.f]=+t.value;push();liveFeeds()}});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+ if(d.a==='pact')sel(d.r+'pact')[+d.i]=t.checked;
+ if(d.a==='face'){S.face=t.checked;render()}
+ if(d.a==='wk'){const pk=LS.get('crossfeed-pact');if(pk){pk.done=pk.done||{};pk.done[d.k]=t.checked;LS.set('crossfeed-pact',pk)}}
+ if(d.a==='slide'){t.blur();save();render()}
+ if(d.a==='num'||d.a==='fbc')save()});
+document.addEventListener('focusout',()=>{if(pending){pending=false;setTimeout(()=>{const a=document.activeElement;if(!a||!a.matches('input,textarea'))render()},0)}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const t=e.target;if(t.id==='codein')document.querySelector('[data-a=join]').click();
+ if(t.dataset&&t.dataset.a==='pkey'){const b=t.parentNode.querySelector('[data-a=pkok]');t.blur();b&&b.click()}});
+$('bigbtn').onclick=()=>document.documentElement.classList.toggle('big');
+$('quit').onclick=()=>{const b=$('quit');if(b.dataset.c){delete b.dataset.c;b.textContent='Quitter';if(nroom){nroom.leave().catch(()=>{});nroom=null}saved=LS.get('crossfeed-v2');S=fresh();render();scrollTo(0,0)}else{b.dataset.c=1;b.textContent='Quitter ? (la partie reste sauvegardée)';setTimeout(()=>{delete b.dataset.c;b.textContent='Quitter'},3500)}};
+
+render();setInterval(tick,1000);
+(async()=>{try{if(!window.claude||!window.claude.use){roomState='no';if(S.scr==='home')render();return}room=await window.claude.use('room');roomState=room?'yes':'no'}catch(e){roomState='no'}if(S.scr==='home')render()})();
+}
+</script>
+</body>
+</html>
