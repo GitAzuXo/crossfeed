@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CROSSFEED B — Le Réseau</title>
+<meta name="claude:search" content="Version B du prototype CROSSFEED : un jeu de plateau coopératif au tour par tour sur la carte de la ville fictive d'Échoville. Un joueur jeune et un joueur aîné déplacent leurs pions de lieu en lieu pour signaler et décrypter une rumeur qui se propage, chacun ne pouvant décrypter que certains contenus. Un seul appareil qu'on se passe, quiz avant et après, débrief et défi Feed Reset.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a cooperative board game night: calm, strategic, a little cartographic.
+   IDEA: the town map of Échoville as a game board; the rumour is ink that spreads along the roads.
+   PICTURE: the map itself, full width, with places, roads, pawns and magenta ink levels.
+   COLOUR and TYPE: survey-map land and water, magenta rumour, coral for the young pawn, teal for the elder pawn; Overpass throughout.
+   LAYOUT: thin status bar, then map left and command panel right; stacks map, panel below 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#16384a);--land:light-dark(#fbfbf2,#13262f);--card:light-dark(#fff,#132a35);
+--ink:light-dark(#13242e,#e8f1f3);--mute:light-dark(#566872,#9fb6bf);--road:light-dark(#a8551b,#c98a5a);--line:light-dark(#d9e1d4,#29424e);
+--hot:light-dark(#d6127e,#ff5cab);--hot1:light-dark(#f7c6df,#5a2343);--hot2:light-dark(#ea79b2,#a3356f);
+--j:light-dark(#d9480f,#ff8a4c);--a:light-dark(#0b6e75,#4fc3c9);--ok:light-dark(#1d7448,#62d39c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html.big{font-size:118%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(2rem,5vw,3.2rem)}h2{font-size:clamp(1.4rem,3vw,1.9rem)}h3{font-size:1.12rem}
+p{margin:.4em 0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:var(--card);padding:.45em 1em;font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.nd:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.btn{background:var(--ink);color:var(--bg)}.btn.j{background:var(--j);border-color:var(--j);color:#fff}.btn.a{background:var(--a);border-color:var(--a);color:#fff}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.top{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;padding:.6rem max(3vw,14px);background:var(--ink);color:var(--bg)}
+.brand{font-weight:800;font-size:1.25rem;letter-spacing:.03em}.brand small{font-weight:400;font-size:.8rem;opacity:.8;margin-left:.5em}
+.stat{display:flex;gap:1.2rem;flex-wrap:wrap;flex:1;justify-content:flex-end;align-items:center;font-variant-numeric:tabular-nums}
+.stat b{font-size:1.15rem}.top button{border-color:var(--bg);background:transparent;color:var(--bg);min-height:38px;padding:.2em .8em}
+.band{padding:clamp(18px,3vw,40px) max(3vw,14px)}.wrap{max-width:1280px;margin:0 auto}
+.card{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:1.1rem}
+.note{font-size:.88rem;color:var(--mute)}
+.lbl{font-size:.82rem;font-weight:800;color:var(--mute);margin-bottom:.2rem}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:2rem;align-items:center}
+.lead{font-size:1.15rem;max-width:34em}
+.game{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:1rem;align-items:start}
+.board{background:var(--sea);border-radius:14px;border:2px solid var(--line);overflow:hidden;position:relative}
+.board svg{display:block;width:100%;height:auto}
+.roads line{stroke:var(--road);stroke-width:3;stroke-dasharray:7 6;opacity:.55}.roads line.near{opacity:1;stroke-width:4;stroke-dasharray:none}
+.nd{cursor:pointer}.nd text{font:700 21px Overpass,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:5px;stroke-linejoin:round}
+.nd .lv{font-size:19px;fill:#fff;stroke:none}
+.panel{display:grid;gap:.8rem}
+.who{border-left:8px solid var(--j)}.who.a{border-left-color:var(--a)}
+.acts{display:grid;gap:.45rem}.acts button{text-align:left;display:flex;justify-content:space-between;gap:.6rem}
+.acts button span{font-weight:400;font-size:.88rem}
+.why{font-size:.85rem;color:var(--mute);margin:-.2rem 0 .2rem}
+.lvbar{display:flex;gap:4px;margin:.3rem 0}.lvbar i{flex:1;height:10px;border-radius:3px;background:var(--line)}.lvbar i.on{background:var(--hot)}
+.tagc{display:inline-block;font-size:.8rem;font-weight:800;padding:.1em .6em;border-radius:99px;border:2px solid currentColor}
+.tj{color:var(--j)}.ta{color:var(--a)}.tm{color:var(--ink)}
+.log{font-size:.88rem;max-height:180px;overflow:auto;margin:0;padding-left:1.1rem}
+.spark{width:100%;height:46px;display:block}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px;z-index:10}
+.modal .card{max-width:560px;width:100%;max-height:90vh;overflow:auto;border-color:var(--ink)}
+.ex{font-style:italic;background:var(--hot1);border-radius:8px;padding:.7rem;margin:.6rem 0}
+.q{margin:.8rem 0}.q>p{font-weight:700}
+.opts,.scale{display:flex;flex-wrap:wrap;gap:.45rem}.scale button{min-width:48px}
+.opt{font-weight:400}.opt[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.check{display:flex;gap:.6rem;align-items:flex-start;margin:.5rem 0}.check input{width:24px;height:24px;flex:none;margin-top:.1rem}
+textarea{width:100%;min-height:80px;border-radius:8px;border:2px solid var(--line);background:var(--card);padding:.6rem;font-size:1rem}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.8rem}
+.big{font-weight:800;font-size:2rem}
+.rules{margin:0;padding-left:1.2rem}.rules li{margin:.35rem 0}
+.tbl{width:100%;border-collapse:collapse}.tbl td,.tbl th{padding:.35rem;border-bottom:1px solid var(--line);text-align:center}.tbl td:first-child,.tbl th:first-child{text-align:left}.tbl input{width:24px;height:24px}
+.scroll{overflow-x:auto}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.7rem 1.1rem;border-radius:10px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .3s;z-index:11;max-width:92vw}#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:900px){.game,.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">CROSSFEED<small>version B · Le Réseau</small></div><div class="stat" id="stat"></div><button id="bigbtn" title="Agrandir le texte">A+</button></header>
+<main id="app"><div class="band wrap"><h1>CROSSFEED · Le Réseau</h1><p>Chargement…</p></div></main>
+<div id="toast" role="status"></div>
+<script>/* CROSSFEED B — moteur du jeu de plateau (partagé entre la page et la simulation) */
+const ENGINE = (() => {
+  const NODES = [
+    {id:'L', n:'Lycée Jean-Moulin', t:'j', x:130, y:110, pop:1400},
+    {id:'D', n:'Serveur Discord « Échogame »', t:'j', x:95, y:330, pop:900},
+    {id:'K', n:'Skatepark', t:'j', x:210, y:520, pop:600},
+    {id:'T', n:'Comptes TikTok d’Échoville', t:'j', x:300, y:255, pop:2600},
+    {id:'W', n:'WhatsApp « Famille Morvan »', t:'m', x:440, y:95, pop:400},
+    {id:'M', n:'Médiathèque', t:'m', x:505, y:315, pop:1200},
+    {id:'U', n:'Arrêt de bus ligne 3', t:'m', x:375, y:470, pop:700},
+    {id:'B', n:'Boulangerie du centre', t:'m', x:575, y:525, pop:800},
+    {id:'X', n:'Marché du samedi', t:'m', x:665, y:150, pop:1500},
+    {id:'P', n:'Club de pétanque', t:'a', x:880, y:95, pop:500},
+    {id:'F', n:'Groupe Facebook « Échoville d’antan »', t:'a', x:820, y:310, pop:2400},
+    {id:'H', n:'Pharmacie Morvan', t:'a', x:745, y:540, pop:600},
+    {id:'E', n:'EHPAD Les Tilleuls', t:'a', x:915, y:490, pop:400}];
+  const EDGES = 'L-T L-D L-W D-T D-K K-U T-M T-U T-W W-M W-X M-U M-B M-F M-X U-B B-H X-P X-F P-F F-E F-H E-H'.split(' ').map(e => e.split('-'));
+  const ADJ = {};
+  NODES.forEach(n => ADJ[n.id] = []);
+  EDGES.forEach(([a, b]) => { ADJ[a].push(b); ADJ[b].push(a); });
+  const POOL = {j:['meme','video','capture'], a:['chaine','article','photo'], m:['meme','chaine','vocal','capture','photo','vocal']};
+  const NEED = {meme:'j', video:'j', capture:'j', chaine:'a', article:'a', photo:'a', vocal:'ja'};
+  const ROUNDS = 8, ACTIONS = 3, LIMIT = 1e6, RATE = 10, OUT = 3;
+  const DRAWS = r => r <= 2 ? 3 : r <= 5 ? 4 : 5;
+  const COST = {move:1, flag:1, decode:2, joint:2};
+
+  function rng(seed) { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  function newGame(code) {
+    const g = {code, seed:hash(code), draw:0, round:1, turn:'j', left:ACTIONS, shares:12000, over:null,
+      pos:{j:'L', a:'P'}, lvl:{}, shield:{}, content:{}, decoded:[], log:[], hist:[12000], pen:0};
+    NODES.forEach(n => { g.lvl[n.id] = 0; g.shield[n.id] = false; });
+    infect(g, 'M', 2); infect(g, 'T', 1); infect(g, 'F', 1);
+    return g;
+  }
+  function rand(g) { return rng(g.seed + 7919 * (++g.draw))(); }
+  const node = id => NODES.find(n => n.id === id);
+  function infect(g, id, k) {
+    if (g.shield[id]) return false;
+    if (!g.lvl[id]) { const p = POOL[node(id).t]; g.content[id] = p[Math.floor(rand(g) * p.length)]; }
+    g.lvl[id] = Math.min(OUT, g.lvl[id] + k);
+    return true;
+  }
+  const here = (g, r) => g.pos[r];
+  const together = g => g.pos.j === g.pos.a;
+  function can(g, r, act, target) {
+    if (g.over || g.turn !== r || g.left < COST[act]) return false;
+    const at = g.pos[r];
+    if (act === 'move') return ADJ[at].includes(target);
+    if (act === 'flag') return g.lvl[at] > 0;
+    if (act === 'decode') { if (!g.lvl[at]) return false; const need = NEED[g.content[at]]; return need === 'ja' ? together(g) : need === r; }
+    if (act === 'joint') return together(g) && ADJ[at].some(b => !g.shield[b] && !g.lvl[b]);
+    return false;
+  }
+  function act(g, r, a, target) {
+    if (!can(g, r, a, target)) return null;
+    g.left -= COST[a];
+    const at = g.pos[r]; let ev = {a, r, at};
+    if (a === 'move') { g.pos[r] = target; ev.to = target; }
+    if (a === 'flag') { g.lvl[at]--; }
+    if (a === 'decode') { ev.c = g.content[at]; g.lvl[at] = 0; g.shield[at] = true; if (!g.decoded.includes(ev.c)) g.decoded.push(ev.c); }
+    if (a === 'joint') { ev.n = []; ADJ[at].forEach(b => { if (!g.shield[b] && !g.lvl[b]) { g.shield[b] = true; ev.n.push(b); } }); }
+    g.log.push(ev);
+    return ev;
+  }
+  function endTurn(g) {
+    if (g.over) return null;
+    if (g.turn === 'j') { g.turn = 'a'; g.left = ACTIONS; return null; }
+    const ev = spread(g);
+    g.turn = 'j'; g.left = ACTIONS;
+    return ev;
+  }
+  function spread(g) {
+    const ev = {round:g.round, hits:[], outbreaks:[], gain:0};
+    const n = DRAWS(g.round), done = new Set();
+    for (let i = 0; i < n; i++) {
+      const cands = NODES.map(x => x.id).filter(id => !g.shield[id] && (g.lvl[id] > 0 || ADJ[id].some(b => g.lvl[b] > 0)));
+      if (!cands.length) break;
+      const tot = cands.reduce((s, id) => s + node(id).pop, 0);
+      let r = rand(g) * tot, pick = cands[0];
+      for (const id of cands) { r -= node(id).pop; if (r <= 0) { pick = id; break; } }
+      if (g.lvl[pick] >= OUT) outbreak(g, pick, done, ev); else { infect(g, pick, 1); ev.hits.push(pick); }
+    }
+    ev.gain = NODES.reduce((s, x) => s + g.lvl[x.id] * x.pop * RATE, 0);
+    g.shares += ev.gain; g.hist.push(g.shares);
+    if (g.shares >= LIMIT) g.over = 'lost';
+    else if (NODES.every(x => !g.lvl[x.id])) g.over = 'won';
+    else if (g.round >= ROUNDS) g.over = 'held';
+    if (!g.over) g.round++;
+    return ev;
+  }
+  function outbreak(g, id, done, ev) {
+    if (done.has(id)) return; done.add(id); ev.outbreaks.push(id);
+    ADJ[id].forEach(b => { if (g.shield[b]) return; if (g.lvl[b] >= OUT) outbreak(g, b, done, ev); else infect(g, b, 1); });
+  }
+  return {NODES, EDGES, ADJ, NEED, ROUNDS, ACTIONS, LIMIT, COST, newGame, can, act, endTurn, node, hash};
+})();
+if (typeof module !== 'undefined') module.exports = ENGINE;
+</script>
+<script>/* CROSSFEED — module de mesure commun aux versions A et B (mêmes questions, même export) */
+const MEASURE = (() => {
+  const FORMS = {
+    X: [['« Un ancien employé révèle que des vaccins contenaient des puces de suivi »', 0],
+        ['« Dans l’UE, les grandes plateformes doivent proposer un fil non personnalisé »', 1],
+        ['« Une étude montre que les plus de 65 ans partagent davantage d’articles douteux sur Facebook »', 1],
+        ['« Partagez vite : cette astuce pour recharger son téléphone au micro-ondes »', 0],
+        ['« Quelques secondes d’enregistrement peuvent suffire à imiter une voix avec l’IA »', 1],
+        ['« Partager ce message empêche Facebook d’utiliser vos photos »', 0]],
+    Y: [['« TikTok permet de réinitialiser son fil de recommandations »', 1],
+        ['« Les médecins cachent ce remède miracle que l’industrie veut interdire »', 0],
+        ['« Message vocal du maire : coupures d’eau demain, transférez à tous vos contacts »', 0],
+        ['« Les 18-29 ans font en moyenne moins bien que les 65 ans et plus à un test de désinformation »', 1],
+        ['« Instagram permet de réinitialiser les contenus qu’il vous suggère »', 1],
+        ['« Attention : un virus se cache dans les images « bonne nuit » envoyées sur WhatsApp »', 0]]};
+  const ATT = ['Je comprends comment l’autre génération s’informe et utilise les réseaux.',
+               'Je me sens capable de repérer une fausse information avant de la partager.'];
+  const FB = ['Les règles étaient faciles à comprendre', 'J’avais vraiment besoin de mon partenaire',
+              'J’ai appris quelque chose d’utile', 'J’aimerais rejouer'];
+  const N = 6;
+  const HEAD = ['date','variante','code_duo','mode','role','forme_avant','vf_avant','vf_apres','comprendre_avant','comprendre_apres','reperer_avant','reperer_apres','duree_min','issue','erreurs','fb_regles','fb_besoin_partenaire','fb_appris','fb_rejouer','commentaire'];
+  function h(s) { let x = 2166136261; for (const c of String(s)) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return x >>> 0; }
+  /* contrebalancement : la moitié des duos commence par la forme X, l’autre par Y */
+  const formFor = (code, kind) => { const first = h('forme' + code) % 2 ? 'X' : 'Y'; return kind === 'pre' ? first : first === 'X' ? 'Y' : 'X'; };
+  const items = (code, kind) => FORMS[formFor(code, kind)];
+  /* réponses stockées : [6 vrai/faux (0/1), comprendre (1-5), repérer (1-5)] */
+  const done = s => [...Array(N).keys()].every(i => s[i] === 0 || s[i] === 1) && s.c >= 1 && s.r >= 1;
+  const pack = s => [...Array(N).keys()].map(i => s[i]).concat(s.c, s.r);
+  const score = (arr, code, kind) => Array.isArray(arr) ? items(code, kind).reduce((n, q, i) => n + (arr[i] === q[1] ? 1 : 0), 0) : null;
+  const pad = n => String(n).padStart(2, '0');
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const clean = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
+  /* une ligne séparée par des tabulations : collée dans un tableur, elle remplit une ligne de colonnes */
+  function line(o) {
+    const pre = o.pre || [], post = o.post || [], fb = o.fb || {};
+    return [today(), o.variante, o.code, o.mode, o.role, formFor(o.code, 'pre'), score(pre, o.code, 'pre'), score(post, o.code, 'post'),
+      pre[N], post[N], pre[N + 1], post[N + 1], o.minutes, o.issue, o.erreurs, fb[0], fb[1], fb[2], fb[3], o.comment].map(clean).join('\t');
+  }
+  return {FORMS, ATT, FB, N, HEAD, formFor, items, done, pack, score, line, header: HEAD.join('\t')};
+})();
+</script>
+<script>
+{
+const E=ENGINE,M=MEASURE;
+const SHORT={L:'Lycée',D:'Discord',K:'Skatepark',T:'TikTok local',W:'WhatsApp famille',M:'Médiathèque',U:'Arrêt de bus',B:'Boulangerie',X:'Marché',P:'Pétanque',F:'Facebook d’antan',H:'Pharmacie',E:'EHPAD'};
+const ROLE={j:{n:'le jeune',N:'Joueur jeune',s:'15–25 ans'},a:{n:'l’aîné',N:'Joueur aîné',s:'60 ans et plus'}};
+const TYPE={j:['tj','Canal jeune'],a:['ta','Canal aîné'],m:['tm','Canal mixte']};
+const CARDS={
+ meme:{t:'Mème « POV »',ex:'« POV : la mairie qui sème le Wi-Fi et récolte la tempête. La médiathèque devient un data center, c’est acté. »',spot:'Le jeune repère que « POV » désigne une scène jouée, pas un témoignage, et que « c’est acté » remplace une source.',learn:'Les mèmes recyclent la culture : sans contexte, on prend une mise en scène pour une info.'},
+ video:{t:'Vidéo « story time »',ex:'« Ma cousine bosse à la mairie, elle m’a tout dit. Partage à 10 potes avant jeudi ! »',spot:'Le jeune connaît ce format : une source invérifiable (« ma cousine ») et un compte à rebours pour faire partager vite.',learn:'L’urgence est un hameçon : plus on vous presse de partager, plus il faut vérifier.'},
+ capture:{t:'Fausse capture d’écran',ex:'Capture d’un message de la maire : « Fermeture définitive de la médiathèque lundi. »',spot:'Le jeune repère une police qui n’est pas celle de l’appli, une heure incohérente et aucun lien vers le vrai compte.',learn:'Une capture se fabrique en une minute : cherchez le message original sur le compte officiel.'},
+ chaine:{t:'Chaîne « à faire suivre »',ex:'« Envoyez ce message à 10 personnes avant vendredi, sinon il sera trop tard ! »',spot:'L’aîné reconnaît la lettre-chaîne de 1994 : même structure, même menace, déjà démentie à l’époque.',learn:'Les canulars sont recyclés : seul le support change, les hameçons restent.'},
+ article:{t:'Faux article de journal',ex:'« LE PETIT ÉCHOVILLOIS · Exclusif : la médiathèque vendue à un géant du numérique »',spot:'L’aîné sait que le journal local s’appelle L’Écho, que ses articles sont signés, et que celui-ci n’a ni auteur ni date.',learn:'Les faux sites imitent les vrais journaux : vérifiez le nom exact, la signature et la date.'},
+ photo:{t:'Vieille photo recyclée',ex:'Photo de la médiathèque bâchée, légendée « Les travaux du data center ont commencé ».',spot:'L’aîné reconnaît la rénovation de 1987 : le bâtiment n’avait pas encore son ascenseur vitré.',learn:'Une vraie photo peut mentir par sa légende : demandez d’où et de quand elle vient.'},
+ vocal:{t:'Message vocal cloné',ex:'Voix de la maire : « Salut tout le monde ! C’est officiel, on ferme lundi. Ciao ! »',spot:'Le jeune entend l’absence de respiration et les « s » métalliques ; l’aîné sait que la maire ne dit jamais « salut ».',learn:'Repérer une fausse voix demande deux savoirs : les indices techniques et la connaissance de la personne.'}};
+const whoDecodes=c=>E.NEED[c]==='ja'?'vous deux, ensemble sur place':E.NEED[c]==='j'?'le jeune':'l’aîné';
+const PACT=['Réinitialiser mes recommandations une fois (option « réinitialiser » ou « actualiser le fil » dans les paramètres de l’appli).','Essayer une semaine le fil non personnalisé (option prévue par le règlement européen DSA).','Échanger avec mon binôme un compte que j’aime suivre.','Avant de partager : qui l’a écrit, quand, et d’où vient l’info ?','Convenir d’un mot de passe familial contre les fausses voix.'];
+const ISSUE={won:['Rumeur éteinte','Plus aucun lieu ne la relaie. Bravo, vous avez coopéré.','gagne'],held:['Rumeur contenue','Elle circule encore un peu, mais vous l’avez empêchée d’atteindre le million.','contenu'],lost:['La rumeur a gagné','Elle a dépassé le million de partages. Rejouez en vous répartissant mieux les lieux.','perdu']};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('fr-FR');
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const dayOf=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const newCode=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c};
+const fresh=()=>({scr:'home',code:'',g:null,qk:'pre',qr:'j',q:{j:{},a:{}},ans:{j:{},a:{}},sel:null,modal:null,t0:0,t1:0,fb:{j:{},a:{}},pact:{},hand:null});
+let S=fresh(),saved=LS.get('crossfeed-b'),toastT;
+const save=()=>{if(S.scr!=='home')LS.set('crossfeed-b',S)};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3800)}
+
+/* ---------- rendu ---------- */
+function render(){const g=S.g;
+ $('stat').innerHTML=g&&S.scr==='game'?`<span>Tour <b>${g.round}</b> / ${E.ROUNDS}</span><span>Partages <b>${fmt(g.shares)}</b> / 1 000 000</span><span>Code ${esc(S.code)}</span>`:S.code?`<span>Code ${esc(S.code)}</span>`:'';
+ const v={home,hand,quiz,brief,game,end,res}[S.scr]||home;$('app').innerHTML=v()+(S.modal?modalV():'');save()}
+
+function home(){const rs=saved&&saved.scr&&saved.scr!=='home';return`<section class="band"><div class="wrap hero"><div>
+ <h1>Arrêtez la rumeur, lieu par lieu</h1>
+ <p class="lead">Une fausse rumeur se répand dans Échoville. Le joueur jeune (15–25 ans) et le joueur aîné (60 ans et plus) déplacent leur pion sur la carte. Chacun sait décrypter des contenus que l’autre ne comprend pas : il faut planifier ensemble.</p>
+ ${rs?`<div class="card" style="margin:1rem 0;border-color:var(--hot)"><h3>Une partie est en cours sur cet appareil</h3><p class="note">Code ${esc(saved.code)}</p><div class="row"><button class="btn" data-a="resume">Reprendre</button><button data-a="drop">Abandonner</button></div></div>`:''}
+ <div class="row" style="margin-top:1rem"><button class="btn" data-a="new">Nouvelle partie</button></div>
+ <p class="note">Un seul appareil, posé entre vous. Environ 30 minutes, quiz compris. Ville, personnes et contenus fictifs ; rien n’est envoyé.</p></div>
+ <div class="board">${mapSVG(E.newGame('DEMO'),true)}</div></div></section>${pactCard()}`}
+
+function pactCard(){const pk=LS.get('crossfeed-pact');if(!pk||!pk.start||!Array.isArray(pk.items))return'';const w=Math.floor((dayOf(today())-dayOf(pk.start))/864e5/7)+1,d=pk.done||{};
+ return`<section class="band"><div class="wrap card"><h2>Mon défi Feed Reset · ${w>4?'terminé, bravo':`semaine ${w} sur 4`}</h2><div class="scroll"><table class="tbl"><thead><tr><th>Engagement</th>${[1,2,3,4].map(k=>`<th>S${k}</th>`).join('')}</tr></thead><tbody>${pk.items.filter(i=>PACT[i]).map(i=>`<tr><td>${esc(PACT[i])}</td>${[1,2,3,4].map(k=>`<td><input type="checkbox" aria-label="Semaine ${k}" data-a="wk" data-k="${k}-${i}" ${d[k+'-'+i]?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div><button data-a="pactdel" style="margin-top:.6rem">Effacer ce défi</button></div></section>`}
+
+function hand(){const r=S.hand.r;return`<section class="band"><div class="wrap card" style="max-width:620px;text-align:center;border-left:10px solid var(--${r})"><div class="lbl">Passez l’appareil</div><h2>Au tour du ${ROLE[r].N.toLowerCase()}</h2><p>${esc(S.hand.msg)}</p><button class="btn ${r}" data-a="handok">C’est moi, je commence</button></div></section>`}
+
+function quiz(){const r=S.qr,k=S.qk,s=S.ans[r],Q=M.items(S.code,k);return`<section class="band"><div class="wrap card" style="max-width:760px;border-left:10px solid var(--${r})">
+ <div class="lbl">${ROLE[r].N} · ${ROLE[r].s}</div><h2>${k==='pre'?'Avant de jouer':'Après la partie'} : vrai ou faux ?</h2><p class="note">Répondez seul, sans chercher. Anonyme.</p>
+ ${Q.map((q,i)=>`<div class="q"><p>${esc(q[0])}</p><div class="opts">${['Faux','Vrai'].map((o,v)=>`<button class="opt" aria-pressed="${s[i]===v}" data-a="qz" data-i="${i}" data-v="${v}">${o}</button>`).join('')}</div></div>`).join('')}
+ ${M.ATT.map((t,j)=>`<div class="q"><p>${esc(t)}</p><div class="scale">${[1,2,3,4,5].map(v=>`<button class="opt" aria-pressed="${s[j?'r':'c']===v}" data-a="qz" data-i="${j?'r':'c'}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('')}
+ <p class="note">1 = pas du tout d’accord · 5 = tout à fait d’accord</p><button class="btn ${r}" data-a="qsub" ${M.done(s)?'':'disabled'}>Valider</button></div></section>`}
+
+function brief(){return`<section class="band"><div class="wrap grid2"><div class="card"><h2>Comment on joue</h2><ol class="rules">
+ <li>Chaque tour, le jeune puis l’aîné ont <b>3 actions</b>. Ensuite, la rumeur se propage sur la carte.</li>
+ <li><b>Aller</b> sur un lieu voisin : 1 action. <b>Signaler</b> le contenu du lieu où vous êtes (le niveau baisse de 1) : 1 action.</li>
+ <li><b>Décrypter</b> (2 actions) efface la rumeur du lieu et le protège pour toujours. Mais chaque contenu ne se décrypte que par celui qui le connaît : mèmes, vidéos et captures par le jeune ; chaînes, faux articles et vieilles photos par l’aîné ; voix clonées par vous deux, sur le même lieu.</li>
+ <li>Ensemble sur un lieu, le <b>Message commun</b> (2 actions) protège tous les lieux voisins encore sains.</li>
+ <li>Un lieu au niveau 3 qui est touché <b>déborde</b> sur tous ses voisins. Gagnez en éteignant la rumeur, ou tenez 8 tours sous le million de partages.</li></ol>
+ <p><b>Parlez avant chaque tour :</b> qui va où, qui décrypte quoi.</p><button class="btn" data-a="start">Commencer la partie</button></div>
+ <div class="board">${mapSVG(S.g,false)}</div></div></section>`}
+
+function mapSVG(g,demo){const r=g.turn,at=g.pos[r],near=new Set(E.ADJ[at]),rad=n=>14+n.pop/200,fill=['var(--land)','var(--hot1)','var(--hot2)','var(--hot)'];
+ const roads=E.EDGES.map(([a,b])=>{const A=E.node(a),B=E.node(b),nr=!demo&&(a===at||b===at);return`<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" class="${nr?'near':''}"/>`}).join('');
+ const nodes=E.NODES.map(n=>{const R=rad(n),lv=g.lvl[n.id],sel=S.sel===n.id;return`<g class="nd" data-n="${n.id}" tabindex="${demo?-1:0}" role="button" aria-label="${esc(n.n)}, niveau ${lv}${g.shield[n.id]?', protégé':''}">
+  ${g.shield[n.id]?`<circle cx="${n.x}" cy="${n.y}" r="${R+8}" fill="none" stroke="var(--ok)" stroke-width="4"/>`:''}${sel?`<circle cx="${n.x}" cy="${n.y}" r="${R+14}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 4"/>`:''}
+  <circle cx="${n.x}" cy="${n.y}" r="${R}" fill="${fill[lv]}" stroke="var(--${n.t==='m'?'ink':n.t})" stroke-width="${!demo&&near.has(n.id)?6:4}"/>
+  ${lv?`<text class="lv" x="${n.x}" y="${n.y+6}" text-anchor="middle">${lv}</text>`:''}<text x="${n.x}" y="${n.y+R+24}" text-anchor="middle">${esc(SHORT[n.id])}</text></g>`}).join('');
+ const pawn=k=>{const n=E.node(g.pos[k]),R=rad(n),dx=k==='j'?-R-6:R+6;return`<g aria-hidden="true"><circle cx="${n.x+dx}" cy="${n.y-R}" r="15" fill="var(--${k})" stroke="var(--land)" stroke-width="3"/><text x="${n.x+dx}" y="${n.y-R+6}" text-anchor="middle" style="font:800 16px Overpass;fill:#fff">${k==='j'?'J':'A'}</text></g>`};
+ return`<svg viewBox="0 0 1000 640" role="img" aria-label="Carte d’Échoville"><path d="M0 590 C 220 560 320 620 520 600 S 860 560 1000 610 L1000 640 L0 640Z" fill="var(--sea)"/><rect x="12" y="12" width="976" height="570" rx="26" fill="var(--land)" opacity=".92"/><g class="roads">${roads}</g>${nodes}${pawn('j')}${pawn('a')}</svg>`}
+
+function game(){const g=S.g,r=g.turn,o=r==='j'?'a':'j',at=g.pos[r],sel=S.sel&&S.sel!==at?S.sel:null,n=E.node(at),c=g.content[at];
+ const why=(a)=>{if(E.can(g,r,a))return'';if(g.left<E.COST[a])return'Plus assez d’actions.';
+  if(a==='flag')return'Aucune rumeur ici.';
+  if(a==='decode'){if(!g.lvl[at])return'Aucune rumeur ici.';const nd=E.NEED[c];return nd==='ja'?`Il faut être tous les deux ici : faites venir ${ROLE[o].n}.`:`Ce contenu se décrypte par ${ROLE[o].n}.`}
+  if(a==='joint')return g.pos.j!==g.pos.a?'Il faut être tous les deux sur ce lieu.':'Aucun lieu voisin sain à protéger.';return''};
+ const btn=(a,lab,cost)=>`<button class="${E.can(g,r,a)?'btn '+r:''}" data-a="${a}" ${E.can(g,r,a)?'':'disabled'}>${lab}<span>${cost} action${cost>1?'s':''}</span></button>${why(a)?`<p class="why">${why(a)}</p>`:''}`;
+ const info=id=>{const x=E.node(id),lv=g.lvl[id],cc=g.content[id];return`<div><span class="tagc ${TYPE[x.t][0]}">${TYPE[x.t][1]}</span><h3 style="margin-top:.3rem">${esc(x.n)}</h3><div class="lvbar" aria-label="Niveau ${lv} sur 3">${[1,2,3].map(k=>`<i class="${k<=lv?'on':''}"></i>`).join('')}</div>
+  <p class="note">${g.shield[id]?'Protégé : la rumeur ne peut plus y entrer.':lv?`Contenu : <b>${esc(CARDS[cc].t)}</b> · se décrypte par ${whoDecodes(cc)}.`:'Pas de rumeur ici pour l’instant.'} ${fmt(x.pop)} personnes.</p></div>`};
+ const last=g.log.slice(-6).reverse().map(ev=>`<li>${logTxt(ev)}</li>`).join('');
+ return`<section class="band" style="padding-top:14px"><div class="wrap game"><div class="board">${mapSVG(g,false)}</div>
+ <div class="panel"><div class="card who ${r}"><div class="lbl">${ROLE[r].N} · ${ROLE[r].s}</div><h2>${g.left} action${g.left>1?'s':''} restante${g.left>1?'s':''}</h2><p class="note">Votre pion est à : <b>${esc(n.n)}</b>. Touchez un lieu voisin sur la carte pour vous y rendre.</p></div>
+ <div class="card"><div class="lbl">Ici</div>${info(at)}<div class="acts">${btn('flag','Signaler (−1)',1)}${btn('decode','Décrypter et protéger',2)}${btn('joint','Message commun aux voisins',2)}</div></div>
+ ${sel?`<div class="card"><div class="lbl">Lieu sélectionné</div>${info(sel)}<div class="acts">${E.can(g,r,'move',sel)?`<button class="btn ${r}" data-a="move">Aller ici<span>1 action</span></button>`:`<p class="why">${E.ADJ[at].includes(sel)?'Plus assez d’actions.':'Pas voisin de votre pion : passez par une route.'}</p>`}</div></div>`:''}
+ <button class="btn" data-a="end">Fin du tour ${r==='j'?'· au tour de l’aîné':'· la rumeur se propage'}</button>
+ <div class="card"><div class="lbl">Partages de la rumeur</div>${spark(g.hist)}<ol class="log" reversed>${last||'<li>La partie commence. Discutez de votre plan.</li>'}</ol></div></div></div></section>`}
+function spark(h){const W=300,H=46,max=1e6,pts=h.map((v,i)=>`${(i/Math.max(1,E.ROUNDS))*W},${H-Math.min(1,v/max)*H}`).join(' ');return`<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="1" x2="${W}" y2="1" stroke="var(--hot)" stroke-dasharray="4 4"/><polyline points="${pts}" fill="none" stroke="var(--hot)" stroke-width="3"/></svg>`}
+function logTxt(ev){const w=ev.r==='j'?'Le jeune':'L’aîné',nm=id=>esc(SHORT[id]);
+ return ev.a==='move'?`${w} va à ${nm(ev.to)}.`:ev.a==='flag'?`${w} signale à ${nm(ev.at)}.`:ev.a==='decode'?`${w} décrypte « ${esc(CARDS[ev.c].t)} » à ${nm(ev.at)}.`:`Message commun : ${ev.n.map(nm).join(', ')} protégés.`}
+
+function modalV(){const m=S.modal;let b='';
+ if(m.k==='card'){const C=CARDS[m.c];b=`<div class="lbl">Contenu décrypté à ${esc(SHORT[m.at])}</div><h2>${esc(C.t)}</h2><p class="ex">${esc(C.ex)}</p><p><b>Ce que repère ${whoDecodes(m.c)==='vous deux, ensemble sur place'?'le duo':whoDecodes(m.c)} :</b> ${esc(C.spot)}</p><p><b>À retenir :</b> ${esc(C.learn)}</p><p class="note">Lisez cette carte à voix haute à votre partenaire.</p>`}
+ if(m.k==='spread'){const ev=m.ev;b=`<div class="lbl">Fin du tour ${ev.round}</div><h2>La rumeur se propage</h2>${ev.hits.length?`<p>Nouveaux partages à : <b>${ev.hits.map(id=>esc(SHORT[id])).join(', ')}</b>.</p>`:''}${ev.outbreaks.length?`<p style="color:var(--hot)"><b>Débordement</b> depuis ${ev.outbreaks.map(id=>esc(SHORT[id])).join(', ')} : tous les voisins sont touchés.</p>`:''}${!ev.hits.length&&!ev.outbreaks.length?'<p>La rumeur ne trouve plus de nouveaux lieux.</p>':''}<p>+${fmt(ev.gain)} partages ce tour.</p>`}
+ return`<div class="modal" role="dialog" aria-modal="true"><div class="card">${b}<button class="btn" data-a="mok" style="margin-top:.6rem">Continuer</button></div></div>`}
+
+function end(){const g=S.g,[t,d]=ISSUE[g.over];return`<section class="band"><div class="wrap"><div class="card" style="border-left:10px solid var(--${g.over==='lost'?'hot':'ok'})"><h1>${t}</h1><p class="lead">${d} ${fmt(g.shares)} partages en ${g.round} tours, ${Math.max(1,Math.round((S.t1-S.t0)/60000))} min.</p></div>
+ <h2 style="margin:1.4rem 0 .6rem">Débrief : les contenus de la rumeur</h2><div class="grid2">${Object.entries(CARDS).map(([k,C])=>`<div class="card"><div class="lbl">${g.decoded.includes(k)?'Décrypté pendant la partie':'Pas décrypté cette fois'} · ${whoDecodes(k)}</div><h3>${esc(C.t)}</h3><p>${esc(C.spot)}</p><p><b>${esc(C.learn)}</b></p></div>`).join('')}</div>
+ <div class="card" style="margin-top:1rem"><h3>À discuter</h3><p>Quel contenu n’auriez-vous pas su décrypter seul ? Qui, dans votre entourage, aurait relayé cette rumeur ? Saviez-vous qu’on peut réinitialiser son fil ou choisir un fil non personnalisé ?</p></div>
+ <div class="card" style="margin-top:1rem"><h3>Défi Feed Reset · 4 semaines à deux</h3>${PACT.map((t,k)=>`<label class="check"><input type="checkbox" data-a="pact" data-i="${k}" ${S.pact[k]?'checked':''}><span>${esc(t)}</span></label>`).join('')}
+ <div class="row"><button class="btn" data-a="pactsave">Enregistrer le défi sur cet appareil</button><button data-a="copypact">Copier le pacte</button></div></div>
+ <div class="row" style="margin-top:1.2rem"><button class="btn" data-a="post">Passer au quiz final</button></div></div></section>`}
+
+function res(){const g=S.g;return`<section class="band"><div class="wrap"><h1>Vos résultats</h1><div class="grid2" style="margin-top:1rem">${['j','a'].map(r=>{const p=S.q[r],f=S.fb[r];return`<div class="card" style="border-left:10px solid var(--${r})"><div class="lbl">${ROLE[r].N}</div>
+ <p>Vrai / faux : <b class="big">${M.score(p.pre,S.code,'pre')} → ${M.score(p.post,S.code,'post')}</b> / ${M.N}</p><p class="note">Comprendre l’autre génération : ${p.pre[M.N]} → ${p.post[M.N]} · Repérer une fausse info : ${p.pre[M.N+1]} → ${p.post[M.N+1]}</p>
+ <h3 style="margin-top:.8rem">Votre avis sur ce prototype</h3>${M.FB.map((q,k)=>`<div class="q"><p>${esc(q)}</p><div class="scale">${[1,2,3,4,5].map(v=>`<button class="opt" aria-pressed="${f[k]===v}" data-a="fb" data-r="${r}" data-i="${k}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('')}
+ <label for="fbc${r}"><b>Un commentaire ?</b></label><textarea id="fbc${r}" data-a="fbc" data-r="${r}">${esc(f.c||'')}</textarea>
+ <button class="btn ${r}" data-a="copyres" data-r="${r}" style="margin-top:.6rem">Copier la ligne de résultats</button></div>`}).join('')}</div>
+ <p class="note" style="margin-top:1rem">Chaque bouton copie une ligne à coller dans le tableau de l’expérimentation. <button data-a="copyhead">Copier l’en-tête des colonnes</button></p>
+ <button data-a="restart" style="margin-top:.6rem">Nouvelle partie</button></div></section>`}
+
+/* ---------- actions ---------- */
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copié.')}catch(e){toast('Copie refusée par le navigateur.')}}
+function after(ev){if(!ev)return;if(ev.a==='decode')S.modal={k:'card',c:ev.c,at:ev.at};S.sel=null;render()}
+function finish(){S.t1=S.t1||Date.now();S.scr='end';S.modal=null;render();scrollTo(0,0)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a],.nd');if(!b||b.matches('input,textarea'))return;
+ if(b.classList.contains('nd')){if(S.scr!=='game'||S.modal)return;S.sel=b.dataset.n;render();return}
+ const d=b.dataset,g=S.g,r=g&&g.turn;
+ switch(d.a){
+ case'new':S=fresh();S.code=newCode();S.g=E.newGame(S.code);S.scr='hand';S.hand={r:'j',msg:'Quiz express de 8 questions, seul, puis passez à l’aîné.',to:'quiz'};S.qk='pre';S.qr='j';render();break;
+ case'resume':S=saved;render();break;
+ case'drop':LS.del('crossfeed-b');saved=null;render();break;
+ case'handok':S.scr=S.hand.to;S.hand=null;render();scrollTo(0,0);break;
+ case'qz':S.ans[S.qr][d.i]=+d.v;render();break;
+ case'qsub':{S.q[S.qr][S.qk]=M.pack(S.ans[S.qr]);S.ans[S.qr]={};if(S.qr==='j'){S.qr='a';S.scr='hand';S.hand={r:'a',msg:'À vous de répondre au quiz, seul.',to:'quiz'}}else if(S.qk==='pre'){S.scr='brief'}else{S.scr='res'}render();scrollTo(0,0);break}
+ case'start':S.t0=Date.now();S.scr='hand';S.hand={r:'j',msg:'Le jeune joue en premier. Regardez la carte ensemble et décidez d’un plan.',to:'game'};render();break;
+ case'move':after(E.act(g,r,'move',S.sel));break;
+ case'flag':case'decode':case'joint':after(E.act(g,r,d.a));break;
+ case'end':{const ev=E.endTurn(g);S.sel=null;if(ev){S.modal={k:'spread',ev};render()}else{S.scr='hand';S.hand={r:'a',msg:'À l’aîné de jouer ses 3 actions.',to:'game'};render()}break}
+ case'mok':{const m=S.modal;S.modal=null;if(m.k==='spread'){if(g.over)return finish();S.scr='hand';S.hand={r:'j',msg:`Tour ${g.round} : au jeune de jouer. Discutez d’abord du plan.`,to:'game'}}render();break}
+ case'post':S.qk='post';S.qr='j';S.scr='hand';S.hand={r:'j',msg:'Dernier quiz, seul. Puis passez à l’aîné.',to:'quiz'};render();break;
+ case'pactsave':{const items=PACT.map((_,k)=>k).filter(k=>S.pact[k]);if(!items.length)return toast('Cochez au moins un engagement.');LS.set('crossfeed-pact',{start:today(),items,done:{}});toast('Défi enregistré : il s’affiche sur l’accueil.');break}
+ case'copypact':copy('Mon pacte Feed Reset CROSSFEED (4 semaines, en duo) :\n'+PACT.filter((_,k)=>S.pact[k]).map(x=>'- '+x).join('\n'));break;
+ case'pactdel':if(b.dataset.c){LS.del('crossfeed-pact');render()}else{b.dataset.c=1;b.textContent='Confirmer : effacer ?'}break;
+ case'fb':S.fb[d.r][+d.i]=+d.v;render();break;
+ case'copyres':{const p=S.q[d.r],f=S.fb[d.r];copy(M.line({variante:'B',code:S.code,mode:'appareil partagé',role:d.r==='j'?'jeune':'aine',pre:p.pre,post:p.post,minutes:Math.max(1,Math.round((S.t1-S.t0)/60000)),issue:ISSUE[g.over][2],erreurs:'',fb:f,comment:f.c||''}));break}
+ case'copyhead':copy(M.header);break;
+ case'restart':LS.del('crossfeed-b');saved=null;S=fresh();render();scrollTo(0,0);break}});
+document.addEventListener('keydown',e=>{const n=e.target.closest&&e.target.closest('.nd');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(d.a==='pact'){S.pact[+d.i]=t.checked;save()}
+ if(d.a==='wk'){const pk=LS.get('crossfeed-pact');if(pk){pk.done=pk.done||{};pk.done[d.k]=t.checked;LS.set('crossfeed-pact',pk)}}});
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.a==='fbc'){S.fb[d.r].c=e.target.value;save()}});
+$('bigbtn').onclick=()=>document.documentElement.classList.toggle('big');
+render();
+}
+</script>
+</body>
+</html>
