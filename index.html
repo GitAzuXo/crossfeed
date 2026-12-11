@@ -214,6 +214,7 @@ const dayOf=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const newCode=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c};
 
 /* ---------- état ---------- */
+const TEST=/[?&]test\b/.test(location.search);if(TEST)document.querySelector('.brand small').textContent+=' · test en classe, sans quiz';
 const blank=()=>({ready:0,pre:null,post:null,ok:{},pen:0,t0:0,we:3,wr:0,agree:null,fin:0});
 const fresh=()=>({scr:'home',mode:null,role:null,code:'',local:{j:blank(),a:blank()},partner:null,clash:false,times:[],face:false});
 const freshUI=()=>({sel:{},fails:{},cool:{},err:{},hide:{}});
@@ -396,7 +397,7 @@ function startPlay(){S.scr='play';render();scrollTo(0,0)}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.matches('input,textarea'))return;const d=b.dataset,r=d.r;
  switch(d.a){
- case'solo':S=fresh();UI=freshUI();S.mode='solo';S.code=newCode();startPlay();break;
+ case'solo':S=fresh();UI=freshUI();S.mode='solo';S.code=newCode();startPlay();if(TEST){upd('j',{ready:1,pre:[]});upd('a',{ready:1,pre:[]})}break;
  case'duo':S=fresh();UI=freshUI();S.mode='duo';S.scr='setup';render();break;
  case'off':S=fresh();UI=freshUI();S.mode='off';S.scr='setup';render();break;
  case'resume':{const sv=saved.S;S={...fresh(),...sv,partner:null};UI=freshUI();UI.sel=saved.UI.sel||{};UI.fails=saved.UI.fails||{};UI.cool=saved.UI.cool||{};lastSolved=nSolved();

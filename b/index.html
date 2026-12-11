@@ -223,6 +223,7 @@ const MEASURE = (() => {
 <script>
 {
 const E=ENGINE,M=MEASURE;
+const TEST=/[?&]test\b/.test(location.search);if(TEST)document.querySelector('.brand small').textContent+=' · test en classe, sans quiz';
 const SHORT={L:'Lycée',D:'Discord',K:'Skatepark',T:'TikTok local',W:'WhatsApp famille',M:'Médiathèque',U:'Arrêt de bus',B:'Boulangerie',X:'Marché',P:'Pétanque',F:'Facebook d’antan',H:'Pharmacie',E:'EHPAD'};
 const ROLE={j:{n:'le jeune',N:'Joueur jeune',s:'15–25 ans'},a:{n:'l’aîné',N:'Joueur aîné',s:'60 ans et plus'}};
 const TYPE={j:['tj','Canal jeune'],a:['ta','Canal aîné'],m:['tm','Canal mixte']};
@@ -340,7 +341,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a],.nd');i
  if(b.classList.contains('nd')){if(S.scr!=='game'||S.modal)return;S.sel=b.dataset.n;render();return}
  const d=b.dataset,g=S.g,r=g&&g.turn;
  switch(d.a){
- case'new':S=fresh();S.code=newCode();S.g=E.newGame(S.code);S.scr='hand';S.hand={r:'j',msg:'Quiz express de 8 questions, seul, puis passez à l’aîné.',to:'quiz'};S.qk='pre';S.qr='j';render();break;
+ case'new':S=fresh();S.code=newCode();S.g=E.newGame(S.code);if(TEST){S.scr='brief';render();scrollTo(0,0);break}S.scr='hand';S.hand={r:'j',msg:'Quiz express de 8 questions, seul, puis passez à l’aîné.',to:'quiz'};S.qk='pre';S.qr='j';render();break;
  case'resume':S=saved;render();break;
  case'drop':LS.del('crossfeed-b');saved=null;render();break;
  case'handok':S.scr=S.hand.to;S.hand=null;render();scrollTo(0,0);break;
